@@ -46,6 +46,7 @@ export default function ProfileScreen({
   members,
   visits,
   byPlace,
+  photoCount = 0,
   sync,
   pendingCount,
   nameOf,
@@ -77,6 +78,7 @@ export default function ProfileScreen({
         <p className="muted">
           {visitedCount} de {PLACES.length} lugares ·{' '}
           {plural(visits.length, 'visita', 'visitas')}
+          {photoCount > 0 && <> · {plural(photoCount, 'foto', 'fotos')}</>}
         </p>
         {ultima && (
           <p className="muted small">

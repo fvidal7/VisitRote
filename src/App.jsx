@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { supabaseConfigured, configError } from './lib/supabase'
 import { useAuth } from './hooks/useAuth'
 import { useMembers } from './hooks/useMembers'
+import { usePhotos } from './hooks/usePhotos'
 import { useVisits } from './hooks/useVisits'
 import Auth from './components/Auth'
 import BottomNav from './components/BottomNav'
@@ -56,7 +57,8 @@ export default function App() {
   const { session, loading, signIn, signOut } = useAuth()
   const { visits, byPlace, sync, pendingCount, addVisit, updateVisit, removeVisit, refresh } =
     useVisits(session)
-  const { couple, members, nameOf } = useMembers(session)
+  const { couple, coupleId, members, nameOf } = useMembers(session)
+  const photos = usePhotos(session, coupleId)
 
   const [tab, setTab] = useState('mapa')
   // `key` muda a cada pedido para o mapa reagir mesmo ao mesmo lugar.
@@ -66,6 +68,17 @@ export default function App() {
     setFocus({ place, key: Date.now() })
     setTab('mapa')
   }, [])
+
+  // A linha de visit_photos some por cascade, mas o arquivo no Storage
+  // ficaria para trás ocupando o 1 GB do plano free.
+  const { removeForVisit } = photos
+  const dropVisit = useCallback(
+    async (id) => {
+      await removeForVisit(id)
+      await removeVisit(id)
+    },
+    [removeForVisit, removeVisit]
+  )
 
   if (!supabaseConfigured) return <ConfigScreen />
 
@@ -91,12 +104,13 @@ export default function App() {
             active={tab === 'mapa'}
             byPlace={byPlace}
             nameOf={nameOf}
+            photos={photos}
             sync={sync}
             pendingCount={pendingCount}
             focus={focus}
             onAdd={addVisit}
             onUpdate={updateVisit}
-            onRemove={removeVisit}
+            onRemove={dropVisit}
           />
         </div>
 
@@ -105,9 +119,10 @@ export default function App() {
             <ListScreen
               byPlace={byPlace}
               nameOf={nameOf}
+              photos={photos}
               onAdd={addVisit}
               onUpdate={updateVisit}
-              onRemove={removeVisit}
+              onRemove={dropVisit}
               onShowMap={showOnMap}
             />
           </div>
@@ -118,8 +133,9 @@ export default function App() {
             <DiaryScreen
               visits={visits}
               nameOf={nameOf}
+              photos={photos}
               onUpdate={updateVisit}
-              onRemove={removeVisit}
+              onRemove={dropVisit}
               onShowMap={showOnMap}
             />
           </div>
@@ -139,6 +155,7 @@ export default function App() {
               members={members}
               visits={visits}
               byPlace={byPlace}
+              photoCount={photos.total}
               sync={sync}
               pendingCount={pendingCount}
               nameOf={nameOf}

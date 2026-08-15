@@ -200,3 +200,83 @@ $$;
 
 revoke all on function public.ping() from public;
 grant execute on function public.ping() to anon, authenticated;
+
+-- ------------------------------------------------------------
+-- 9. Fotos das visitas
+--    O arquivo mora no Storage; o banco guarda só o caminho. O
+--    caminho começa com o couple_id justamente para a policy do
+--    Storage conseguir separar um casal do outro pela pasta:
+--      fotos/<couple_id>/<visit_id>/<uuid>.jpg
+-- ------------------------------------------------------------
+
+-- Bucket privado (dá para criar aqui mesmo, sem passar pelo painel).
+insert into storage.buckets (id, name, public)
+values ('fotos', 'fotos', false)
+on conflict (id) do nothing;
+
+create table if not exists public.visit_photos (
+  id          uuid primary key default gen_random_uuid(),
+  visit_id    uuid not null references public.visits (id) on delete cascade,
+  couple_id   uuid not null default public.my_couple_id()
+                references public.couples (id) on delete cascade,
+  path        text not null unique,
+  bytes       integer,
+  created_by  uuid not null references auth.users (id) on delete cascade,
+  created_at  timestamptz not null default now()
+);
+
+create index if not exists visit_photos_visit_id_idx  on public.visit_photos (visit_id);
+create index if not exists visit_photos_couple_id_idx on public.visit_photos (couple_id);
+
+alter table public.visit_photos enable row level security;
+
+drop policy if exists "casal le fotos"    on public.visit_photos;
+drop policy if exists "casal cria fotos"  on public.visit_photos;
+drop policy if exists "casal apaga fotos" on public.visit_photos;
+
+create policy "casal le fotos" on public.visit_photos
+  for select using (couple_id = public.my_couple_id());
+
+create policy "casal cria fotos" on public.visit_photos
+  for insert with check (
+    couple_id = public.my_couple_id() and created_by = auth.uid()
+  );
+
+create policy "casal apaga fotos" on public.visit_photos
+  for delete using (couple_id = public.my_couple_id());
+
+-- Os arquivos em si. `storage.foldername(name)` devolve as pastas do
+-- caminho; a primeira é o couple_id, então um casal não alcança o
+-- arquivo do outro nem sabendo a URL.
+drop policy if exists "casal le arquivos"    on storage.objects;
+drop policy if exists "casal envia arquivos" on storage.objects;
+drop policy if exists "casal apaga arquivos" on storage.objects;
+
+create policy "casal le arquivos" on storage.objects
+  for select to authenticated
+  using (
+    bucket_id = 'fotos'
+    and (storage.foldername(name))[1] = public.my_couple_id()::text
+  );
+
+create policy "casal envia arquivos" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'fotos'
+    and (storage.foldername(name))[1] = public.my_couple_id()::text
+  );
+
+create policy "casal apaga arquivos" on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'fotos'
+    and (storage.foldername(name))[1] = public.my_couple_id()::text
+  );
+
+-- A foto que um sobe aparece na hora no celular do outro.
+do $$
+begin
+  alter publication supabase_realtime add table public.visit_photos;
+exception
+  when duplicate_object then null;
+end $$;

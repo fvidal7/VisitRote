@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { formatDate, plural } from '../lib/format'
+import PhotoStrip from './PhotoStrip'
 import VisitForm from './VisitForm'
 
-/** Histórico de visitas de um lugar, com editar e apagar. */
-export default function VisitList({ visits, nameOf, onUpdate, onRemove }) {
+/** Histórico de visitas de um lugar, com fotos, editar e apagar. */
+export default function VisitList({ visits, nameOf, photos, onUpdate, onRemove }) {
   const [editando, setEditando] = useState(null)
 
   if (visits.length === 0) return null
@@ -39,6 +40,7 @@ export default function VisitList({ visits, nameOf, onUpdate, onRemove }) {
                   )}
                 </span>
                 {v.note && <span className="visit-note">{v.note}</span>}
+                {photos && <PhotoStrip visitId={v.id} photos={photos} />}
               </div>
               <div className="visit-actions">
                 {onUpdate && (

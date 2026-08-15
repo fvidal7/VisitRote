@@ -2,9 +2,17 @@ import { useMemo, useState } from 'react'
 import { CATEGORIES } from '../data/places'
 import { formatLongDate, formatMonth, monthKey, plural } from '../lib/format'
 import { placeOfVisit } from '../lib/stats'
+import PhotoStrip from './PhotoStrip'
 import VisitForm from './VisitForm'
 
-export default function DiaryScreen({ visits, nameOf, onUpdate, onRemove, onShowMap }) {
+export default function DiaryScreen({
+  visits,
+  nameOf,
+  photos,
+  onUpdate,
+  onRemove,
+  onShowMap,
+}) {
   const [editando, setEditando] = useState(null)
 
   const meses = useMemo(() => {
@@ -82,6 +90,7 @@ export default function DiaryScreen({ visits, nameOf, onUpdate, onRemove, onShow
                         <strong>{place.name}</strong>
                         <span className="timeline-city">{place.city}</span>
                         {v.note && <p className="timeline-note">{v.note}</p>}
+                        {photos && <PhotoStrip visitId={v.id} photos={photos} />}
                         <div className="timeline-actions">
                           <button onClick={() => setEditando(v.id)}>editar</button>
                           {!place.unknown && (

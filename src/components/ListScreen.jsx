@@ -26,6 +26,7 @@ const norm = (s) =>
 export default function ListScreen({
   byPlace,
   nameOf,
+  photos,
   onAdd,
   onUpdate,
   onRemove,
@@ -199,6 +200,7 @@ export default function ListScreen({
                   <VisitList
                     visits={visits}
                     nameOf={nameOf}
+                    photos={photos}
                     onUpdate={onUpdate}
                     onRemove={onRemove}
                   />

@@ -62,7 +62,8 @@ Ele abre em tela cheia, como app.
 2. **SQL Editor → New query** → abrir
    [supabase/schema.sql](supabase/schema.sql), copiar o **conteúdo** do
    arquivo (não o nome dele) e rodar. Cria as tabelas, o Row Level
-   Security e liga o realtime. É idempotente: pode rodar de novo.
+   Security, o bucket privado `fotos` e liga o realtime. É idempotente:
+   pode rodar de novo, e é assim que chegam as seções novas.
 3. **Authentication → Providers → Email**: desligar *"Enable sign ups"*.
    As contas são criadas à mão, ninguém de fora se cadastra.
 4. **Authentication → Users → Add user** (com *Auto Confirm User* ligado)
@@ -127,7 +128,8 @@ A barra de baixo tem cinco abas:
   Tem também o **🎲 sorteio de passeio**, que tira um lugar ainda não
   visitado entre os que passaram pelos filtros.
 - **📖 Diário** — linha do tempo de todas as visitas, agrupada por mês,
-  com a nota, quem marcou, e botões de editar, apagar e ver no mapa.
+  com a nota, as fotos, quem marcou, e botões de editar, apagar e ver
+  no mapa.
 - **🏆 Troféus** — progresso por categoria e por cidade, 16 conquistas
   (todas as cachoeiras, uma cidade inteira, 3 lugares no mesmo dia…) e
   recordes: primeiro passeio, lugar preferido, mês mais corrido.
@@ -137,6 +139,30 @@ A barra de baixo tem cinco abas:
 
 Qualquer lugar escolhido na lista, no diário ou no sorteio abre o mapa
 já centralizado nele, com o balão aberto.
+
+### Fotos
+
+Toda visita aceita até 12 fotos, e a fitinha de miniaturas aparece nos
+três lugares que mostram visita: balão do mapa, lista e diário. Tocar
+numa miniatura abre o visualizador, com navegação e apagar.
+
+- A foto é **comprimida no navegador antes de subir**
+  (`browser-image-compression`, 1600px / ~0,4 MB) — uma foto de celular
+  sai de 4 MB para uns 300 KB, o que dá alguns milhares dentro do 1 GB
+  do plano free e sobe rápido no 4G da praia.
+- O arquivo vai para o bucket **privado** `fotos` em
+  `<couple_id>/<visit_id>/<uuid>.jpg`; o banco guarda só o caminho, em
+  `visit_photos`. Quem exibe pede uma **URL assinada** de 1 hora (o app
+  renova sozinho), então nada fica acessível por link solto.
+- A policy do Storage compara a **primeira pasta** do caminho com
+  `my_couple_id()`, então um casal não alcança o arquivo do outro nem
+  sabendo a URL exata.
+- Apagar uma visita apaga as fotos dela: a linha some por cascade e o
+  app remove os arquivos do Storage antes, para não deixar lixo
+  ocupando o 1 GB.
+- **Sem fila offline para foto**, ao contrário das visitas: guardar
+  imagem no `localStorage` estoura a cota. Se falhar, a foto continua no
+  celular e é só tentar de novo com sinal.
 
 ## Como funciona
 
@@ -170,6 +196,6 @@ já centralizado nele, com o balão aberto.
    + notas por visita~~ ✅
 3. ~~Telas: lista com busca e filtros, diário, troféus/conquistas,
    sorteio de passeio, perfil do casal~~ ✅
-4. Upload de fotos com compressão no cliente (Supabase Storage)
+4. ~~Upload de fotos com compressão no cliente (Supabase Storage)~~ ✅
 5. Lista de desejos ("quero ir") e pontos criados pelo próprio casal —
    os dois pedem tabela nova no Supabase

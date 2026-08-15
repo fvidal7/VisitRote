@@ -36,6 +36,7 @@ export default function PlaceMarker({
   place,
   visits = [],
   nameOf,
+  photos,
   focusKey,
   onAdd,
   onUpdate,
@@ -81,6 +82,7 @@ export default function PlaceMarker({
           <VisitList
             visits={visits}
             nameOf={nameOf}
+            photos={photos}
             onUpdate={onUpdate}
             onRemove={onRemove}
           />

@@ -47,6 +47,7 @@ export default function MapScreen({
   active,
   byPlace,
   nameOf,
+  photos,
   sync,
   pendingCount,
   focus,
@@ -93,6 +94,7 @@ export default function MapScreen({
             place={place}
             visits={byPlace[place.id] ?? []}
             nameOf={nameOf}
+            photos={photos}
             focusKey={focus?.place.id === place.id ? focus.key : null}
             onAdd={(data) => onAdd(place.id, data)}
             onUpdate={onUpdate}

@@ -12,7 +12,7 @@ const CACHE_KEY = 'visitrote:membros'
 export function useMembers(session) {
   const userId = session?.user?.id
   const [data, setData] = useState(() =>
-    readJSON(CACHE_KEY, { couple: null, members: [] })
+    readJSON(CACHE_KEY, { couple: null, coupleId: null, members: [] })
   )
 
   useEffect(() => {
@@ -21,12 +21,17 @@ export function useMembers(session) {
 
     ;(async () => {
       const [{ data: members }, { data: couples }] = await Promise.all([
-        supabase.from('members').select('user_id, nome'),
-        supabase.from('couples').select('nome'),
+        supabase.from('members').select('user_id, nome, couple_id'),
+        supabase.from('couples').select('id, nome'),
       ])
       if (!vivo || !members) return
 
-      const next = { couple: couples?.[0]?.nome ?? null, members }
+      const next = {
+        couple: couples?.[0]?.nome ?? null,
+        // O caminho das fotos no Storage começa por ele.
+        coupleId: couples?.[0]?.id ?? members[0]?.couple_id ?? null,
+        members,
+      }
       setData(next)
       writeJSON(CACHE_KEY, next)
     })()
@@ -46,5 +51,10 @@ export function useMembers(session) {
     [nomes, userId]
   )
 
-  return { couple: data.couple, members: data.members, nameOf }
+  return {
+    couple: data.couple,
+    coupleId: data.coupleId ?? null,
+    members: data.members,
+    nameOf,
+  }
 }
