@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import { Marker, Popup } from 'react-leaflet'
 import { CATEGORIES } from '../data/places'
-import { todayLocal } from '../hooks/useVisits'
+import { directionsUrl } from '../lib/format'
+import VisitForm from './VisitForm'
+import VisitList from './VisitList'
 
 const iconCache = new Map()
 
@@ -30,17 +32,19 @@ function pinIcon(color, visited) {
   return iconCache.get(key)
 }
 
-function formatDate(ymd) {
-  const [y, m, d] = ymd.split('-')
-  return `${d}/${m}/${y}`
-}
-
-export default function PlaceMarker({ place, visits = [], onAdd, onRemove }) {
+export default function PlaceMarker({
+  place,
+  visits = [],
+  nameOf,
+  focusKey,
+  onAdd,
+  onUpdate,
+  onRemove,
+}) {
   const cat = CATEGORIES[place.category]
   const [adding, setAdding] = useState(false)
-  const [date, setDate] = useState(todayLocal)
-  const [note, setNote] = useState('')
   const boxRef = useRef(null)
+  const markerRef = useRef(null)
 
   // Sem isso, digitar ou rolar dentro do popup mexe no mapa.
   useEffect(() => {
@@ -49,16 +53,19 @@ export default function PlaceMarker({ place, visits = [], onAdd, onRemove }) {
     L.DomEvent.disableScrollPropagation(boxRef.current)
   }, [adding])
 
-  function handleSubmit(e) {
-    e.preventDefault()
-    onAdd({ visitedOn: date, note })
-    setNote('')
-    setDate(todayLocal())
+  // Chegou aqui vindo da lista ou do sorteio: já abre o balão.
+  useEffect(() => {
+    if (focusKey) markerRef.current?.openPopup()
+  }, [focusKey])
+
+  function handleSubmit(dados) {
+    onAdd(dados)
     setAdding(false)
   }
 
   return (
     <Marker
+      ref={markerRef}
       position={[place.lat, place.lng]}
       icon={pinIcon(cat.color, visits.length > 0)}
     >
@@ -71,68 +78,33 @@ export default function PlaceMarker({ place, visits = [], onAdd, onRemove }) {
           <p className="desc">{place.description}</p>
           {place.approx && <p className="approx">📍 Localização aproximada</p>}
 
-          {visits.length > 0 && (
-            <div className="visit-list">
-              <p className="visit-count">
-                ✅ {visits.length}{' '}
-                {visits.length === 1 ? 'visita' : 'visitas'}
-              </p>
-              <ul>
-                {visits.map((v) => (
-                  <li key={v.id}>
-                    <div className="visit-body">
-                      <span className="visit-date">
-                        {formatDate(v.visited_on)}
-                      </span>
-                      {v.note && <span className="visit-note">{v.note}</span>}
-                    </div>
-                    <button
-                      className="visit-remove"
-                      title="Apagar esta visita"
-                      onClick={() => onRemove(v.id)}
-                    >
-                      ×
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          <VisitList
+            visits={visits}
+            nameOf={nameOf}
+            onUpdate={onUpdate}
+            onRemove={onRemove}
+          />
 
           {adding ? (
-            <form className="visit-form" onSubmit={handleSubmit}>
-              <label>
-                Quando?
-                <input
-                  type="date"
-                  value={date}
-                  max={todayLocal()}
-                  onChange={(e) => setDate(e.target.value)}
-                  required
-                />
-              </label>
-              <label>
-                Nota (opcional)
-                <textarea
-                  rows={2}
-                  value={note}
-                  placeholder="como foi?"
-                  onChange={(e) => setNote(e.target.value)}
-                />
-              </label>
-              <div className="visit-form-actions">
-                <button type="button" onClick={() => setAdding(false)}>
-                  Cancelar
-                </button>
-                <button type="submit" className="primary">
-                  Salvar
-                </button>
-              </div>
-            </form>
+            <VisitForm
+              submitLabel="Salvar"
+              onSubmit={handleSubmit}
+              onCancel={() => setAdding(false)}
+            />
           ) : (
-            <button className="toggle-btn" onClick={() => setAdding(true)}>
-              {visits.length ? '+ Registrar outra visita' : 'Marcar visita ✓'}
-            </button>
+            <>
+              <button className="toggle-btn" onClick={() => setAdding(true)}>
+                {visits.length ? '+ Registrar outra visita' : 'Marcar visita ✓'}
+              </button>
+              <a
+                className="route-link"
+                href={directionsUrl(place)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                🧭 Como chegar
+              </a>
+            </>
           )}
         </div>
       </Popup>

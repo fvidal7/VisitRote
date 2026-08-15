@@ -1,72 +1,73 @@
-import { useMemo, useState } from 'react'
-import { MapContainer, TileLayer, ZoomControl } from 'react-leaflet'
-import { PLACES, CATEGORIES, MAP_CENTER, MAP_ZOOM } from './data/places'
+import { useCallback, useState } from 'react'
 import { supabaseConfigured, configError } from './lib/supabase'
 import { useAuth } from './hooks/useAuth'
+import { useMembers } from './hooks/useMembers'
 import { useVisits } from './hooks/useVisits'
-import PlaceMarker from './components/PlaceMarker'
 import Auth from './components/Auth'
+import BottomNav from './components/BottomNav'
+import DiaryScreen from './components/DiaryScreen'
+import ListScreen from './components/ListScreen'
+import MapScreen from './components/MapScreen'
+import ProfileScreen from './components/ProfileScreen'
+import StatsScreen from './components/StatsScreen'
 
-const SYNC_LABEL = {
-  carregando: { text: 'sincronizando…', cls: 'loading' },
-  sincronizado: { text: 'tudo salvo', cls: 'ok' },
-  pendente: { text: 'salvo no aparelho', cls: 'warn' },
-  offline: { text: 'sem conexão', cls: 'warn' },
+function ConfigScreen() {
+  return (
+    <div className="auth-screen">
+      <div className="auth-card">
+        <h1>🗺️ VisitRote</h1>
+        {configError === 'chave-secreta' ? (
+          <>
+            <p className="auth-sub">Configuração perigosa.</p>
+            <p className="auth-error">
+              A chave em <code>VITE_SUPABASE_ANON_KEY</code> é uma chave secreta
+              (<code>service_role</code>). Ela ignora o Row Level Security e não
+              pode ir para o navegador.
+            </p>
+            <p className="setup-hint">
+              Revogue essa chave no Supabase e use a{' '}
+              <code>sb_publishable_…</code> no lugar.
+            </p>
+          </>
+        ) : configError === 'url-invalida' ? (
+          <>
+            <p className="auth-sub">URL do Supabase inválida.</p>
+            <p className="setup-hint">
+              <code>VITE_SUPABASE_URL</code> precisa ser a Project URL, no
+              formato <code>https://xxxxxxxx.supabase.co</code> — não uma chave.
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="auth-sub">Falta configurar o Supabase.</p>
+            <p className="setup-hint">
+              Crie um arquivo <code>.env</code> (use o <code>.env.example</code>{' '}
+              como base) com <code>VITE_SUPABASE_URL</code> e{' '}
+              <code>VITE_SUPABASE_ANON_KEY</code>, e reinicie o servidor.
+            </p>
+          </>
+        )}
+      </div>
+    </div>
+  )
 }
 
 export default function App() {
   const { session, loading, signIn, signOut } = useAuth()
-  const { byPlace, sync, pendingCount, addVisit, removeVisit } =
+  const { visits, byPlace, sync, pendingCount, addVisit, updateVisit, removeVisit, refresh } =
     useVisits(session)
-  const [filter, setFilter] = useState('todos')
+  const { couple, members, nameOf } = useMembers(session)
 
-  const places = useMemo(
-    () => (filter === 'todos' ? PLACES : PLACES.filter((p) => p.category === filter)),
-    [filter]
-  )
+  const [tab, setTab] = useState('mapa')
+  // `key` muda a cada pedido para o mapa reagir mesmo ao mesmo lugar.
+  const [focus, setFocus] = useState(null)
 
-  if (!supabaseConfigured) {
-    return (
-      <div className="auth-screen">
-        <div className="auth-card">
-          <h1>🗺️ VisitRote</h1>
-          {configError === 'chave-secreta' ? (
-            <>
-              <p className="auth-sub">Configuração perigosa.</p>
-              <p className="auth-error">
-                A chave em <code>VITE_SUPABASE_ANON_KEY</code> é uma chave
-                secreta (<code>service_role</code>). Ela ignora o Row Level
-                Security e não pode ir para o navegador.
-              </p>
-              <p className="setup-hint">
-                Revogue essa chave no Supabase e use a{' '}
-                <code>sb_publishable_…</code> no lugar.
-              </p>
-            </>
-          ) : configError === 'url-invalida' ? (
-            <>
-              <p className="auth-sub">URL do Supabase inválida.</p>
-              <p className="setup-hint">
-                <code>VITE_SUPABASE_URL</code> precisa ser a Project URL, no
-                formato <code>https://xxxxxxxx.supabase.co</code> — não uma
-                chave.
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="auth-sub">Falta configurar o Supabase.</p>
-              <p className="setup-hint">
-                Crie um arquivo <code>.env</code> (use o{' '}
-                <code>.env.example</code> como base) com{' '}
-                <code>VITE_SUPABASE_URL</code> e{' '}
-                <code>VITE_SUPABASE_ANON_KEY</code>, e reinicie o servidor.
-              </p>
-            </>
-          )}
-        </div>
-      </div>
-    )
-  }
+  const showOnMap = useCallback((place) => {
+    setFocus({ place, key: Date.now() })
+    setTab('mapa')
+  }, [])
+
+  if (!supabaseConfigured) return <ConfigScreen />
 
   if (loading) {
     return (
@@ -81,71 +82,74 @@ export default function App() {
 
   if (!session) return <Auth onSignIn={signIn} />
 
-  const visitedCount = PLACES.filter((p) => byPlace[p.id]?.length).length
-  const pct = Math.round((visitedCount / PLACES.length) * 100)
-  const status = SYNC_LABEL[sync] ?? SYNC_LABEL.carregando
-
   return (
     <div className="app">
-      <MapContainer
-        center={MAP_CENTER}
-        zoom={MAP_ZOOM}
-        zoomControl={false}
-        className="map"
-      >
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
-        <ZoomControl position="bottomright" />
-        {places.map((place) => (
-          <PlaceMarker
-            key={place.id}
-            place={place}
-            visits={byPlace[place.id] ?? []}
-            onAdd={(data) => addVisit(place.id, data)}
+      <div className="screens">
+        {/* O mapa fica montado sempre: trocar de aba não perde o zoom. */}
+        <div className={tab === 'mapa' ? 'screen map-screen' : 'screen map-screen is-hidden'}>
+          <MapScreen
+            active={tab === 'mapa'}
+            byPlace={byPlace}
+            nameOf={nameOf}
+            sync={sync}
+            pendingCount={pendingCount}
+            focus={focus}
+            onAdd={addVisit}
+            onUpdate={updateVisit}
             onRemove={removeVisit}
           />
-        ))}
-      </MapContainer>
+        </div>
 
-      <header className="header">
-        <div className="title-row">
-          <h1>🗺️ VisitRote</h1>
-          <span className="progress-label">
-            {visitedCount} de {PLACES.length} · {pct}%
-          </span>
-        </div>
-        <div className="progress-bar">
-          <div className="progress-fill" style={{ width: `${pct}%` }} />
-        </div>
-        <div className="chips">
-          <button
-            className={filter === 'todos' ? 'chip active' : 'chip'}
-            onClick={() => setFilter('todos')}
-          >
-            Todos
-          </button>
-          {Object.entries(CATEGORIES).map(([key, cat]) => (
-            <button
-              key={key}
-              className={filter === key ? 'chip active' : 'chip'}
-              onClick={() => setFilter(key)}
-            >
-              {cat.emoji} {cat.label}
-            </button>
-          ))}
-        </div>
-        <div className="status-row">
-          <span className={`sync ${status.cls}`}>
-            {status.text}
-            {pendingCount > 0 && ` (${pendingCount} p/ enviar)`}
-          </span>
-          <button className="signout" onClick={signOut}>
-            sair
-          </button>
-        </div>
-      </header>
+        {tab === 'lista' && (
+          <div className="screen">
+            <ListScreen
+              byPlace={byPlace}
+              nameOf={nameOf}
+              onAdd={addVisit}
+              onUpdate={updateVisit}
+              onRemove={removeVisit}
+              onShowMap={showOnMap}
+            />
+          </div>
+        )}
+
+        {tab === 'diario' && (
+          <div className="screen">
+            <DiaryScreen
+              visits={visits}
+              nameOf={nameOf}
+              onUpdate={updateVisit}
+              onRemove={removeVisit}
+              onShowMap={showOnMap}
+            />
+          </div>
+        )}
+
+        {tab === 'trofeus' && (
+          <div className="screen">
+            <StatsScreen visits={visits} byPlace={byPlace} />
+          </div>
+        )}
+
+        {tab === 'nos' && (
+          <div className="screen">
+            <ProfileScreen
+              session={session}
+              couple={couple}
+              members={members}
+              visits={visits}
+              byPlace={byPlace}
+              sync={sync}
+              pendingCount={pendingCount}
+              nameOf={nameOf}
+              onRefresh={refresh}
+              onSignOut={signOut}
+            />
+          </div>
+        )}
+      </div>
+
+      <BottomNav tab={tab} onChange={setTab} />
     </div>
   )
 }

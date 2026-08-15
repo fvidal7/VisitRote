@@ -5,6 +5,12 @@
 export const MAP_CENTER = [-22.72, -41.97]
 export const MAP_ZOOM = 10
 
+// 'Macaé (Sana)' e 'Macaé (Glicério)' contam como Macaé nos filtros e
+// nas estatísticas — o parêntese é só para localizar o distrito.
+export function baseCity(city) {
+  return city.replace(/\s*\(.*\)\s*$/, '')
+}
+
 export const CATEGORIES = {
   praia: { label: 'Praia', emoji: '🏖️', color: '#0ea5e9' },
   lagoa: { label: 'Lagoa', emoji: '🏞️', color: '#14b8a6' },
@@ -470,3 +476,11 @@ export const PLACES = [
       'Restinga preservada com lagoas escuras entre dunas — ecoturismo raiz.',
   },
 ]
+
+// ── Índices derivados (lista, diário e troféus) ───────────────────────
+
+export const PLACE_BY_ID = Object.fromEntries(PLACES.map((p) => [p.id, p]))
+
+export const CITIES = [...new Set(PLACES.map((p) => baseCity(p.city)))].sort(
+  (a, b) => a.localeCompare(b, 'pt-BR')
+)

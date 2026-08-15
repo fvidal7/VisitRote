@@ -88,6 +88,30 @@ Para convidar outro casal: criar as duas contas em **Authentication →
 Users** e rodar o bloco "Casal 2" (comentado) do
 [membros.sql](supabase/membros.sql). Nada no código muda.
 
+## As telas
+
+A barra de baixo tem cinco abas:
+
+- **🗺️ Mapa** — os 46 pins, filtro por categoria, botão "onde eu estou" e
+  link "como chegar" (abre a rota no app de mapas do celular). O mapa
+  fica montado o tempo todo, então trocar de aba não perde o zoom.
+- **🔎 Explorar** — a mesma coleção em lista: busca por nome ou cidade
+  (ignora acento), filtros de categoria, cidade e visitado/faltando,
+  ordenação alfabética, por cidade ou **por distância de onde você está**.
+  Tem também o **🎲 sorteio de passeio**, que tira um lugar ainda não
+  visitado entre os que passaram pelos filtros.
+- **📖 Diário** — linha do tempo de todas as visitas, agrupada por mês,
+  com a nota, quem marcou, e botões de editar, apagar e ver no mapa.
+- **🏆 Troféus** — progresso por categoria e por cidade, 16 conquistas
+  (todas as cachoeiras, uma cidade inteira, 3 lugares no mesmo dia…) e
+  recordes: primeiro passeio, lugar preferido, mês mais corrido.
+- **💑 Nós** — nome do casal e os dois membros, estado da sincronização
+  com botão de forçar, exportação do diário em CSV/JSON, instalação do
+  PWA e sair.
+
+Qualquer lugar escolhido na lista, no diário ou no sorteio abre o mapa
+já centralizado nele, com o balão aberto.
+
 ## Como funciona
 
 - **Pontos** ficam versionados em código; **visitas** ficam no Supabase.
@@ -104,9 +128,13 @@ Users** e rodar o bloco "Casal 2" (comentado) do
   Coordenadas vindas do OpenStreetMap; itens com `approx: true` foram
   posicionados manualmente e podem ser ajustados.
 - Para **adicionar um ponto**, basta acrescentar um objeto no array `PLACES`
-  (id único, nome, cidade, categoria, lat/lng, descrição).
-- As visitas ficam no `localStorage` do navegador
-  (chave `visitrote:visits`), por enquanto por aparelho.
+  (id único, nome, cidade, categoria, lat/lng, descrição). As telas de
+  lista e troféus se ajustam sozinhas.
+- Troféus e recordes são **derivados** das visitas em
+  [src/lib/stats.js](src/lib/stats.js) — nada de novo é gravado no banco,
+  então mexer nas conquistas não precisa de migração.
+- Um erro de render cai no `ErrorBoundary` e vira uma tela com explicação
+  e botão de recarregar, em vez de tela branca.
 
 ## Roadmap
 
@@ -114,6 +142,8 @@ Users** e rodar o bloco "Casal 2" (comentado) do
    ~~+ publicado na Vercel~~ ✅
 2. ~~Supabase para sincronizar as visitas entre os dois celulares
    + notas por visita~~ ✅
-3. Upload de fotos com compressão no cliente (Supabase Storage)
-4. Extras: conquistas ("todas as praias de Rio das Ostras ✓"),
-   sorteio de "próximo passeio", filtro por cidade
+3. ~~Telas: lista com busca e filtros, diário, troféus/conquistas,
+   sorteio de passeio, perfil do casal~~ ✅
+4. Upload de fotos com compressão no cliente (Supabase Storage)
+5. Lista de desejos ("quero ir") e pontos criados pelo próprio casal —
+   os dois pedem tabela nova no Supabase

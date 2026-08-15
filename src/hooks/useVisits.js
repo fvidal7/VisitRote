@@ -1,25 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { readJSON, writeJSON } from '../lib/storage'
 
 const CACHE_KEY = 'visitrote:cache'
 const PENDING_KEY = 'visitrote:pending'
 const LEGACY_KEY = 'visitrote:visits' // etapa 1, antes do Supabase
-
-function readJSON(key, fallback) {
-  try {
-    return JSON.parse(localStorage.getItem(key)) ?? fallback
-  } catch {
-    return fallback
-  }
-}
-
-function writeJSON(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value))
-  } catch {
-    /* cota cheia: seguimos só com o estado em memória */
-  }
-}
 
 function byDateDesc(a, b) {
   return b.visited_on.localeCompare(a.visited_on)
@@ -166,6 +151,24 @@ export function useVisits(session) {
     [enqueue, flush, userId]
   )
 
+  const updateVisit = useCallback(
+    async (id, { visitedOn, note }) => {
+      const atual = visits.find((v) => v.id === id)
+      if (!atual) return
+
+      const row = {
+        ...atual,
+        visited_on: visitedOn || atual.visited_on,
+        note: note?.trim() || null,
+      }
+      setVisits((prev) => prev.map((v) => (v.id === id ? row : v)).sort(byDateDesc))
+      enqueue({ type: 'upsert', row })
+      if (await flush()) setSync('sincronizado')
+      else setSync('pendente')
+    },
+    [visits, enqueue, flush]
+  )
+
   const removeVisit = useCallback(
     async (id) => {
       setVisits((prev) => prev.filter((v) => v.id !== id))
@@ -182,5 +185,14 @@ export function useVisits(session) {
     return map
   }, [visits])
 
-  return { byPlace, sync, pendingCount, addVisit, removeVisit }
+  return {
+    visits,
+    byPlace,
+    sync,
+    pendingCount,
+    addVisit,
+    updateVisit,
+    removeVisit,
+    refresh: load,
+  }
 }
