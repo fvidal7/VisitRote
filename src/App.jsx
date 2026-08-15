@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { MapContainer, TileLayer, ZoomControl } from 'react-leaflet'
 import { PLACES, CATEGORIES, MAP_CENTER, MAP_ZOOM } from './data/places'
-import { supabaseConfigured } from './lib/supabase'
+import { supabaseConfigured, configError } from './lib/supabase'
 import { useAuth } from './hooks/useAuth'
 import { useVisits } from './hooks/useVisits'
 import PlaceMarker from './components/PlaceMarker'
@@ -30,12 +30,39 @@ export default function App() {
       <div className="auth-screen">
         <div className="auth-card">
           <h1>🗺️ VisitRote</h1>
-          <p className="auth-sub">Falta configurar o Supabase.</p>
-          <p className="setup-hint">
-            Crie um arquivo <code>.env</code> (use o <code>.env.example</code>{' '}
-            como base) com <code>VITE_SUPABASE_URL</code> e{' '}
-            <code>VITE_SUPABASE_ANON_KEY</code>, e reinicie o servidor.
-          </p>
+          {configError === 'chave-secreta' ? (
+            <>
+              <p className="auth-sub">Configuração perigosa.</p>
+              <p className="auth-error">
+                A chave em <code>VITE_SUPABASE_ANON_KEY</code> é uma chave
+                secreta (<code>service_role</code>). Ela ignora o Row Level
+                Security e não pode ir para o navegador.
+              </p>
+              <p className="setup-hint">
+                Revogue essa chave no Supabase e use a{' '}
+                <code>sb_publishable_…</code> no lugar.
+              </p>
+            </>
+          ) : configError === 'url-invalida' ? (
+            <>
+              <p className="auth-sub">URL do Supabase inválida.</p>
+              <p className="setup-hint">
+                <code>VITE_SUPABASE_URL</code> precisa ser a Project URL, no
+                formato <code>https://xxxxxxxx.supabase.co</code> — não uma
+                chave.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="auth-sub">Falta configurar o Supabase.</p>
+              <p className="setup-hint">
+                Crie um arquivo <code>.env</code> (use o{' '}
+                <code>.env.example</code> como base) com{' '}
+                <code>VITE_SUPABASE_URL</code> e{' '}
+                <code>VITE_SUPABASE_ANON_KEY</code>, e reinicie o servidor.
+              </p>
+            </>
+          )}
         </div>
       </div>
     )
