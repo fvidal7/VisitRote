@@ -1,0 +1,53 @@
+# O projeto free do Supabase pausa depois de ~7 dias sem atividade no
+# banco — e ele pausa justamente quando a gente passa uma semana sem
+# passear. Este workflow chama a função public.ping() duas vezes por
+# semana, que roda uma query de verdade e mantém o projeto acordado.
+#
+# Precisa de dois secrets no repositório
+# (Settings → Secrets and variables → Actions → New repository secret):
+#   SUPABASE_URL              → https://xxxxxxxx.supabase.co
+#   SUPABASE_PUBLISHABLE_KEY  → a chave sb_publishable_… (a mesma do .env)
+#
+# A chave publishable é pública por design (vai no bundle do navegador);
+# está como secret só para não deixá-la escrita no repositório.
+
+name: Manter o Supabase acordado
+
+on:
+  schedule:
+    # 12:00 UTC = 09:00 em Brasília, toda segunda e quinta.
+    - cron: '0 12 * * 1,4'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Chamar public.ping()
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "::error::Faltam os secrets SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY."
+            exit 1
+          fi
+
+          corpo=$(mktemp)
+          codigo=$(curl -sS -o "$corpo" -w '%{http_code}' \
+            --max-time 30 \
+            -X POST "${SUPABASE_URL%/}/rest/v1/rpc/ping" \
+            -H "apikey: $SUPABASE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_KEY" \
+            -H 'Content-Type: application/json' \
+            -d '{}')
+
+          echo "HTTP $codigo — $(cat "$corpo")"
+
+          if [ "$codigo" != "200" ]; then
+            echo "::error::O banco nao respondeu 200. Se o projeto ja pausou, e preciso religar a mao no painel do Supabase (Restore project). Se deu 404, falta rodar a secao 8 do supabase/schema.sql."
+            exit 1
+          fi
+
+          echo "Supabase acordado. ✅"

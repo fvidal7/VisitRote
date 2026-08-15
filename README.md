@@ -88,6 +88,32 @@ Para convidar outro casal: criar as duas contas em **Authentication →
 Users** e rodar o bloco "Casal 2" (comentado) do
 [membros.sql](supabase/membros.sql). Nada no código muda.
 
+### Não deixar o Supabase pausar
+
+Projeto free do Supabase **pausa depois de ~7 dias sem atividade no
+banco** — ou seja, justo depois de uma semana sem passear. Voltar exige
+religar à mão no painel (*Restore project*), e isso ia acontecer sempre
+no pior momento.
+
+O workflow [keep-supabase-awake.yml](.github/workflows/keep-supabase-awake.yml)
+resolve: toda segunda e quinta ele chama `public.ping()`, uma função que
+toca a tabela `visits` e devolve só `'ok'`. Para ligar:
+
+1. Rodar de novo o [supabase/schema.sql](supabase/schema.sql) (ou só a
+   seção 8) — é idempotente, não mexe em nada que já existe.
+2. No GitHub, em **Settings → Secrets and variables → Actions → New
+   repository secret**, criar os dois:
+   - `SUPABASE_URL` → `https://xxxxxxxx.supabase.co`
+   - `SUPABASE_PUBLISHABLE_KEY` → a chave `sb_publishable_…` do `.env`
+3. Em **Actions → Manter o Supabase acordado → Run workflow** para testar
+   na hora. Tem que sair `HTTP 200 — "ok"`.
+
+Se o ping falhar, o GitHub manda e-mail — então um problema aparece antes
+de virar app quebrado na praia. Dois detalhes: se o projeto **já** estiver
+pausado o ping não religa (só o painel do Supabase religa), e o GitHub
+desativa workflows agendados após 60 dias sem nenhuma atividade no
+repositório (avisa por e-mail antes).
+
 ## As telas
 
 A barra de baixo tem cinco abas:

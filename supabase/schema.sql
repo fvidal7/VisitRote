@@ -172,3 +172,31 @@ begin
 exception
   when duplicate_object then null;
 end $$;
+
+-- ------------------------------------------------------------
+-- 8. Ping do keep-alive
+--    O projeto free pausa depois de ~7 dias sem atividade — e pausa
+--    justo quando o casal passa uma semana sem passear. O workflow
+--    .github/workflows/keep-supabase-awake.yml chama esta função duas
+--    vezes por semana.
+--
+--    Ela toca a tabela `visits` de propósito (um SELECT de mentira não
+--    contaria como atividade de banco), mas não devolve dado nenhum:
+--    só a string 'ok'. SECURITY DEFINER porque quem chama é o `anon`,
+--    que não tem permissão em `visits`.
+-- ------------------------------------------------------------
+
+create or replace function public.ping()
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  perform 1 from public.visits limit 1;
+  return 'ok';
+end;
+$$;
+
+revoke all on function public.ping() from public;
+grant execute on function public.ping() to anon, authenticated;
