@@ -1,0 +1,23 @@
+# Dependências
+node_modules
+
+# Build
+dist
+dist-ssr
+
+# Vercel
+.vercel
+
+# Variáveis de ambiente (Supabase virá aqui na etapa 2)
+.env
+.env.*
+!.env.example
+
+# Logs e locais
+*.local
+npm-debug.log*
+yarn-error.log*
+
+# SO / editor
+.DS_Store
+Thumbs.db
