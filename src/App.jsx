@@ -4,6 +4,7 @@ import { useAuth } from './hooks/useAuth'
 import { useMembers } from './hooks/useMembers'
 import { usePhotos } from './hooks/usePhotos'
 import { useVisits } from './hooks/useVisits'
+import { useWishes } from './hooks/useWishes'
 import Auth from './components/Auth'
 import BottomNav from './components/BottomNav'
 import DiaryScreen from './components/DiaryScreen'
@@ -59,6 +60,7 @@ export default function App() {
     useVisits(session)
   const { couple, coupleId, members, nameOf } = useMembers(session)
   const photos = usePhotos(session, coupleId)
+  const wishes = useWishes(session)
 
   const [tab, setTab] = useState('mapa')
   // `key` muda a cada pedido para o mapa reagir mesmo ao mesmo lugar.
@@ -78,6 +80,17 @@ export default function App() {
       await removeVisit(id)
     },
     [removeForVisit, removeVisit]
+  )
+
+  // Desejo realizado sai da lista: ela é de recados, não de histórico —
+  // quem quer rever a ida abre o diário.
+  const { has: quer, remove: removeWish } = wishes
+  const registerVisit = useCallback(
+    async (placeId, dados) => {
+      await addVisit(placeId, dados)
+      if (quer(placeId)) removeWish(placeId)
+    },
+    [addVisit, quer, removeWish]
   )
 
   if (!supabaseConfigured) return <ConfigScreen />
@@ -105,10 +118,11 @@ export default function App() {
             byPlace={byPlace}
             nameOf={nameOf}
             photos={photos}
+            wishes={wishes}
             sync={sync}
             pendingCount={pendingCount}
             focus={focus}
-            onAdd={addVisit}
+            onAdd={registerVisit}
             onUpdate={updateVisit}
             onRemove={dropVisit}
           />
@@ -120,7 +134,8 @@ export default function App() {
               byPlace={byPlace}
               nameOf={nameOf}
               photos={photos}
-              onAdd={addVisit}
+              wishes={wishes}
+              onAdd={registerVisit}
               onUpdate={updateVisit}
               onRemove={dropVisit}
               onShowMap={showOnMap}
@@ -156,6 +171,7 @@ export default function App() {
               visits={visits}
               byPlace={byPlace}
               photoCount={photos.total}
+              wishCount={wishes.total}
               sync={sync}
               pendingCount={pendingCount}
               nameOf={nameOf}

@@ -280,3 +280,46 @@ begin
 exception
   when duplicate_object then null;
 end $$;
+
+-- ------------------------------------------------------------
+-- 10. Lista de desejos ("quero ir")
+--     É uma lista de recados, não histórico: um lugar aparece uma
+--     vez só por casal, e o desejo some quando a visita acontece.
+--     Por isso não tem update — só entra e sai.
+-- ------------------------------------------------------------
+
+create table if not exists public.wishes (
+  id          uuid primary key default gen_random_uuid(),
+  place_id    text not null,
+  couple_id   uuid not null default public.my_couple_id()
+                references public.couples (id) on delete cascade,
+  created_by  uuid not null references auth.users (id) on delete cascade,
+  created_at  timestamptz not null default now(),
+  unique (couple_id, place_id)
+);
+
+create index if not exists wishes_couple_id_idx on public.wishes (couple_id);
+
+alter table public.wishes enable row level security;
+
+drop policy if exists "casal le desejos"    on public.wishes;
+drop policy if exists "casal cria desejos"  on public.wishes;
+drop policy if exists "casal apaga desejos" on public.wishes;
+
+create policy "casal le desejos" on public.wishes
+  for select using (couple_id = public.my_couple_id());
+
+create policy "casal cria desejos" on public.wishes
+  for insert with check (
+    couple_id = public.my_couple_id() and created_by = auth.uid()
+  );
+
+create policy "casal apaga desejos" on public.wishes
+  for delete using (couple_id = public.my_couple_id());
+
+do $$
+begin
+  alter publication supabase_realtime add table public.wishes;
+exception
+  when duplicate_object then null;
+end $$;

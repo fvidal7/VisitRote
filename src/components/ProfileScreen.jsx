@@ -47,6 +47,7 @@ export default function ProfileScreen({
   visits,
   byPlace,
   photoCount = 0,
+  wishCount = 0,
   sync,
   pendingCount,
   nameOf,
@@ -80,6 +81,11 @@ export default function ProfileScreen({
           {plural(visits.length, 'visita', 'visitas')}
           {photoCount > 0 && <> · {plural(photoCount, 'foto', 'fotos')}</>}
         </p>
+        {wishCount > 0 && (
+          <p className="muted small">
+            💛 {plural(wishCount, 'lugar', 'lugares')} na lista de desejos
+          </p>
+        )}
         {ultima && (
           <p className="muted small">
             Último passeio: {placeOfVisit(ultima).name} em{' '}

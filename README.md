@@ -125,8 +125,9 @@ A barra de baixo tem cinco abas:
 - **🔎 Explorar** — a mesma coleção em lista: busca por nome ou cidade
   (ignora acento), filtros de categoria, cidade e visitado/faltando,
   ordenação alfabética, por cidade ou **por distância de onde você está**.
-  Tem também o **🎲 sorteio de passeio**, que tira um lugar ainda não
-  visitado entre os que passaram pelos filtros.
+  Tem também o **🎲 sorteio de passeio**, que tira da lista de desejos
+  quando há algo lá dentro dos filtros, e senão entre os que ainda
+  faltam.
 - **📖 Diário** — linha do tempo de todas as visitas, agrupada por mês,
   com a nota, as fotos, quem marcou, e botões de editar, apagar e ver
   no mapa.
@@ -139,6 +140,25 @@ A barra de baixo tem cinco abas:
 
 Qualquer lugar escolhido na lista, no diário ou no sorteio abre o mapa
 já centralizado nele, com o balão aberto.
+
+### Lista de desejos ("quero ir")
+
+Lugar que ainda não foi visitado pode entrar na lista de desejos, pelo
+balão do mapa ou pela lista. O que muda com isso:
+
+- o pin no mapa passa a mostrar um **coração** no lugar da bolinha,
+  mantendo a cor da categoria;
+- aparece um 💛 na linha da lista, e o filtro **💛 Quero ir** mostra só
+  eles;
+- o **sorteio passa a puxar de lá primeiro** — se sobrar algum desejo
+  dentro dos filtros, é dele que sai o passeio, e o modal avisa.
+
+É uma lista de recados, não histórico: **quando a visita é registrada,
+o desejo sai da lista sozinho**. Por isso a tabela `wishes` não tem
+update, só entra e sai, e um lugar aparece uma vez só por casal
+(`unique (couple_id, place_id)`). Assim como as visitas, marcar "quero
+ir" funciona com sinal ruim: a tela responde na hora e o que não subiu
+fica numa fila que é reenviada quando a conexão volta.
 
 ### Fotos
 
@@ -197,5 +217,6 @@ numa miniatura abre o visualizador, com navegação e apagar.
 3. ~~Telas: lista com busca e filtros, diário, troféus/conquistas,
    sorteio de passeio, perfil do casal~~ ✅
 4. ~~Upload de fotos com compressão no cliente (Supabase Storage)~~ ✅
-5. Lista de desejos ("quero ir") e pontos criados pelo próprio casal —
-   os dois pedem tabela nova no Supabase
+5. ~~Lista de desejos ("quero ir")~~ ✅
+6. Pontos criados pelo próprio casal — tabela `places`, escolher a
+   coordenada no mapa, e o "de 46" deixando de ser fixo

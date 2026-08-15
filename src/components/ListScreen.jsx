@@ -13,6 +13,7 @@ import VisitList from './VisitList'
 const STATUS = [
   { id: 'todos', label: 'Todos' },
   { id: 'faltando', label: 'Faltando' },
+  { id: 'desejos', label: '💛 Quero ir' },
   { id: 'visitados', label: 'Visitados' },
 ]
 
@@ -27,6 +28,7 @@ export default function ListScreen({
   byPlace,
   nameOf,
   photos,
+  wishes,
   onAdd,
   onUpdate,
   onRemove,
@@ -55,6 +57,7 @@ export default function ListScreen({
       const visitado = (byPlace[p.id]?.length ?? 0) > 0
       if (status === 'faltando' && visitado) return false
       if (status === 'visitados' && !visitado) return false
+      if (status === 'desejos' && (visitado || !wishes.has(p.id))) return false
       if (q && !norm(`${p.name} ${p.city}`).includes(q)) return false
       return true
     })
@@ -72,12 +75,20 @@ export default function ListScreen({
       )
     }
     return out.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
-  }, [query, category, city, status, order, position, byPlace])
+  }, [query, category, city, status, order, position, byPlace, wishes])
 
+  // Ordem de preferência: o que vocês já quiseram ir > o que ainda
+  // falta > qualquer um. Assim o sorteio puxa da lista de desejos
+  // sempre que houver algo lá dentro dos filtros.
   function sortear() {
-    const candidatos = lista.filter((p) => !byPlace[p.id]?.length)
-    const fonte = candidatos.length ? candidatos : lista
-    setSorteado(fonte.length ? fonte[Math.floor(Math.random() * fonte.length)] : null)
+    const faltando = lista.filter((p) => !byPlace[p.id]?.length)
+    const desejados = faltando.filter((p) => wishes.has(p.id))
+    const fonte = desejados.length ? desejados : faltando.length ? faltando : lista
+    if (fonte.length === 0) return
+    setSorteado({
+      place: fonte[Math.floor(Math.random() * fonte.length)],
+      doDesejo: desejados.length > 0,
+    })
   }
 
   return (
@@ -165,6 +176,7 @@ export default function ListScreen({
           const cat = CATEGORIES[place.category]
           const visits = byPlace[place.id] ?? []
           const open = aberto === place.id
+          const desejado = visits.length === 0 && wishes.has(place.id)
           return (
             <li key={place.id} className={open ? 'place open' : 'place'}>
               <button
@@ -187,6 +199,11 @@ export default function ListScreen({
                     {visits.length > 1 && <> · {visits.length}×</>}
                   </span>
                 </span>
+                {desejado && (
+                  <span className="place-wish" title="Na lista de desejos">
+                    💛
+                  </span>
+                )}
                 <span className="place-chevron">{open ? '⌃' : '⌄'}</span>
               </button>
 
@@ -204,6 +221,15 @@ export default function ListScreen({
                     onUpdate={onUpdate}
                     onRemove={onRemove}
                   />
+
+                  {visits.length === 0 && (
+                    <button
+                      className={desejado ? 'wish-btn on' : 'wish-btn'}
+                      onClick={() => wishes.toggle(place.id)}
+                    >
+                      {desejado ? '💛 Está na lista de desejos' : '🤍 Quero ir'}
+                    </button>
+                  )}
 
                   <VisitForm
                     submitLabel={visits.length ? 'Registrar outra' : 'Marcar visita'}
@@ -232,18 +258,22 @@ export default function ListScreen({
       {sorteado !== null && (
         <div className="modal-backdrop" onClick={() => setSorteado(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <p className="modal-kicker">🎲 O destino escolheu…</p>
-            <h3>{sorteado.name}</h3>
-            <p className="modal-meta">
-              {CATEGORIES[sorteado.category].emoji} {sorteado.city}
+            <p className="modal-kicker">
+              {sorteado.doDesejo
+                ? '💛 Da lista de desejos…'
+                : '🎲 O destino escolheu…'}
             </p>
-            <p className="desc">{sorteado.description}</p>
+            <h3>{sorteado.place.name}</h3>
+            <p className="modal-meta">
+              {CATEGORIES[sorteado.place.category].emoji} {sorteado.place.city}
+            </p>
+            <p className="desc">{sorteado.place.description}</p>
             <div className="modal-actions">
               <button onClick={sortear}>Sortear de novo</button>
               <button
                 className="primary"
                 onClick={() => {
-                  onShowMap(sorteado)
+                  onShowMap(sorteado.place)
                   setSorteado(null)
                 }}
               >

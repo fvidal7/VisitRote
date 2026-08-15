@@ -48,6 +48,7 @@ export default function MapScreen({
   byPlace,
   nameOf,
   photos,
+  wishes,
   sync,
   pendingCount,
   focus,
@@ -95,10 +96,12 @@ export default function MapScreen({
             visits={byPlace[place.id] ?? []}
             nameOf={nameOf}
             photos={photos}
+            wished={wishes.has(place.id)}
             focusKey={focus?.place.id === place.id ? focus.key : null}
             onAdd={(data) => onAdd(place.id, data)}
             onUpdate={onUpdate}
             onRemove={onRemove}
+            onToggleWish={wishes.toggle}
           />
         ))}
       </MapContainer>
