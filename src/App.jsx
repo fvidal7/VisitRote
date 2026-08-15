@@ -1,23 +1,62 @@
 import { useMemo, useState } from 'react'
 import { MapContainer, TileLayer, ZoomControl } from 'react-leaflet'
 import { PLACES, CATEGORIES, MAP_CENTER, MAP_ZOOM } from './data/places'
+import { supabaseConfigured } from './lib/supabase'
+import { useAuth } from './hooks/useAuth'
 import { useVisits } from './hooks/useVisits'
 import PlaceMarker from './components/PlaceMarker'
+import Auth from './components/Auth'
+
+const SYNC_LABEL = {
+  carregando: { text: 'sincronizando…', cls: 'loading' },
+  sincronizado: { text: 'tudo salvo', cls: 'ok' },
+  pendente: { text: 'salvo no aparelho', cls: 'warn' },
+  offline: { text: 'sem conexão', cls: 'warn' },
+}
 
 export default function App() {
-  const { visits, toggleVisit } = useVisits()
+  const { session, loading, signIn, signOut } = useAuth()
+  const { byPlace, sync, pendingCount, addVisit, removeVisit } =
+    useVisits(session)
   const [filter, setFilter] = useState('todos')
 
   const places = useMemo(
-    () =>
-      filter === 'todos'
-        ? PLACES
-        : PLACES.filter((p) => p.category === filter),
+    () => (filter === 'todos' ? PLACES : PLACES.filter((p) => p.category === filter)),
     [filter]
   )
 
-  const visitedCount = PLACES.filter((p) => visits[p.id]).length
+  if (!supabaseConfigured) {
+    return (
+      <div className="auth-screen">
+        <div className="auth-card">
+          <h1>🗺️ VisitRote</h1>
+          <p className="auth-sub">Falta configurar o Supabase.</p>
+          <p className="setup-hint">
+            Crie um arquivo <code>.env</code> (use o <code>.env.example</code>{' '}
+            como base) com <code>VITE_SUPABASE_URL</code> e{' '}
+            <code>VITE_SUPABASE_ANON_KEY</code>, e reinicie o servidor.
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  if (loading) {
+    return (
+      <div className="auth-screen">
+        <div className="auth-card">
+          <h1>🗺️ VisitRote</h1>
+          <p className="auth-sub">Carregando…</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!session) return <Auth onSignIn={signIn} />
+
+  const visitedCount = PLACES.filter((p) => byPlace[p.id]?.length).length
   const pct = Math.round((visitedCount / PLACES.length) * 100)
+  const status = SYNC_LABEL[sync] ?? SYNC_LABEL.carregando
 
   return (
     <div className="app">
@@ -36,8 +75,9 @@ export default function App() {
           <PlaceMarker
             key={place.id}
             place={place}
-            visit={visits[place.id]}
-            onToggle={() => toggleVisit(place.id)}
+            visits={byPlace[place.id] ?? []}
+            onAdd={(data) => addVisit(place.id, data)}
+            onRemove={removeVisit}
           />
         ))}
       </MapContainer>
@@ -68,6 +108,15 @@ export default function App() {
               {cat.emoji} {cat.label}
             </button>
           ))}
+        </div>
+        <div className="status-row">
+          <span className={`sync ${status.cls}`}>
+            {status.text}
+            {pendingCount > 0 && ` (${pendingCount} p/ enviar)`}
+          </span>
+          <button className="signout" onClick={signOut}>
+            sair
+          </button>
         </div>
       </header>
     </div>
