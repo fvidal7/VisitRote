@@ -3,6 +3,7 @@ import { supabaseConfigured, configError } from './lib/supabase'
 import { useAuth } from './hooks/useAuth'
 import { useMembers } from './hooks/useMembers'
 import { usePhotos } from './hooks/usePhotos'
+import { usePlaces } from './hooks/usePlaces'
 import { useVisits } from './hooks/useVisits'
 import { useWishes } from './hooks/useWishes'
 import Auth from './components/Auth'
@@ -61,6 +62,7 @@ export default function App() {
   const { couple, coupleId, members, nameOf } = useMembers(session)
   const photos = usePhotos(session, coupleId)
   const wishes = useWishes(session)
+  const places = usePlaces(session)
 
   const [tab, setTab] = useState('mapa')
   // `key` muda a cada pedido para o mapa reagir mesmo ao mesmo lugar.
@@ -115,6 +117,7 @@ export default function App() {
         <div className={tab === 'mapa' ? 'screen map-screen' : 'screen map-screen is-hidden'}>
           <MapScreen
             active={tab === 'mapa'}
+            places={places}
             byPlace={byPlace}
             nameOf={nameOf}
             photos={photos}
@@ -131,6 +134,7 @@ export default function App() {
         {tab === 'lista' && (
           <div className="screen">
             <ListScreen
+              places={places}
               byPlace={byPlace}
               nameOf={nameOf}
               photos={photos}
@@ -147,6 +151,7 @@ export default function App() {
           <div className="screen">
             <DiaryScreen
               visits={visits}
+              places={places}
               nameOf={nameOf}
               photos={photos}
               onUpdate={updateVisit}
@@ -158,7 +163,7 @@ export default function App() {
 
         {tab === 'trofeus' && (
           <div className="screen">
-            <StatsScreen visits={visits} byPlace={byPlace} />
+            <StatsScreen visits={visits} byPlace={byPlace} places={places} />
           </div>
         )}
 
@@ -169,6 +174,7 @@ export default function App() {
               couple={couple}
               members={members}
               visits={visits}
+              places={places}
               byPlace={byPlace}
               photoCount={photos.total}
               wishCount={wishes.total}

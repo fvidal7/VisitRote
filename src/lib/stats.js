@@ -1,13 +1,7 @@
 // Tudo que a tela de troféus mostra sai daqui: nenhum número novo é
 // guardado no banco, é tudo derivado das visitas + src/data/places.js.
 
-import {
-  CATEGORIES,
-  CITIES,
-  PLACES,
-  PLACE_BY_ID,
-  baseCity,
-} from '../data/places'
+import { CATEGORIES, baseCity } from '../data/places'
 import { monthKey, plural } from './format'
 
 const CATEGORY_BADGE = {
@@ -38,14 +32,16 @@ function badge(id, emoji, label, hint, value, goal, detail) {
   return { id, emoji, label, hint, value, goal, done: value >= goal, detail }
 }
 
-export function buildStats(visits, byPlace) {
-  const total = PLACES.length
-  const visitedCount = PLACES.filter((p) => byPlace[p.id]?.length).length
+// `places` é a coleção mesclada (os 46 do código + os do casal), por
+// isso o total é argumento e não mais PLACES.length.
+export function buildStats(visits, byPlace, places) {
+  const total = places.length
+  const visitedCount = places.filter((p) => byPlace[p.id]?.length).length
   const pct = total ? Math.round((visitedCount / total) * 100) : 0
 
   // ── Progresso por categoria ───────────────────────────────────────
   const byCategory = Object.entries(CATEGORIES).map(([key, cat]) => {
-    const doCat = PLACES.filter((p) => p.category === key)
+    const doCat = places.filter((p) => p.category === key)
     const done = doCat.filter((p) => byPlace[p.id]?.length).length
     return {
       key,
@@ -57,8 +53,9 @@ export function buildStats(visits, byPlace) {
   })
 
   // ── Progresso por cidade ──────────────────────────────────────────
-  const byCity = CITIES.map((city) => {
-    const daCidade = PLACES.filter((p) => baseCity(p.city) === city)
+  const cidades = [...new Set(places.map((p) => baseCity(p.city)))]
+  const byCity = cidades.map((city) => {
+    const daCidade = places.filter((p) => baseCity(p.city) === city)
     const done = daCidade.filter((p) => byPlace[p.id]?.length).length
     return {
       city,
@@ -84,7 +81,7 @@ export function buildStats(visits, byPlace) {
   const maxNoMes = Math.max(0, ...Object.values(porMes).map((s) => s.size))
   const maxRepeticao = Math.max(
     0,
-    ...PLACES.map((p) => byPlace[p.id]?.length ?? 0)
+    ...places.map((p) => byPlace[p.id]?.length ?? 0)
   )
   const comNota = visits.filter((v) => v.note?.trim()).length
   const cidadesCompletas = byCity.filter((c) => c.pct === 100)
@@ -166,10 +163,9 @@ export function buildStats(visits, byPlace) {
   })
 
   // ── Recordes ──────────────────────────────────────────────────────
-  const maisVisitado = PLACES.map((p) => ({
-    place: p,
-    count: byPlace[p.id]?.length ?? 0,
-  })).sort((a, b) => b.count - a.count)[0]
+  const maisVisitado = places
+    .map((p) => ({ place: p, count: byPlace[p.id]?.length ?? 0 }))
+    .sort((a, b) => b.count - a.count)[0]
 
   const mesCorrido = Object.entries(porMes).sort(
     (a, b) => b[1].size - a[1].size || b[0].localeCompare(a[0])
@@ -198,10 +194,11 @@ export function buildStats(visits, byPlace) {
 }
 
 // Nome do lugar de uma visita, tolerante a id desconhecido (visita
-// importada da etapa 1 ou ponto que saiu do arquivo de dados).
-export function placeOfVisit(visit) {
+// importada da etapa 1, ponto que saiu do arquivo de dados ou lugar do
+// casal apagado com visita órfã).
+export function placeOfVisit(visit, byId = {}) {
   return (
-    PLACE_BY_ID[visit.place_id] ?? {
+    byId[visit.place_id] ?? {
       id: visit.place_id,
       name: 'Lugar desconhecido',
       city: '—',

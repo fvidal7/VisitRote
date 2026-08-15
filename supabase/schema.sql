@@ -323,3 +323,66 @@ begin
 exception
   when duplicate_object then null;
 end $$;
+
+-- ------------------------------------------------------------
+-- 11. Lugares criados pelo casal
+--     Os 46 originais seguem versionados em src/data/places.js e são
+--     iguais para todo mundo; esta tabela é o que cada casal acrescenta.
+--     O id vem do cliente (crypto.randomUUID) para a visita conseguir
+--     apontar para o lugar mesmo sem sinal — e por isso `visits.place_id`
+--     nunca teve FK.
+--
+--     `category` é texto livre de propósito: hoje o app só oferece as 6
+--     categorias do código, mas criar uma nova não vai exigir migração.
+-- ------------------------------------------------------------
+
+create table if not exists public.places (
+  id           uuid primary key default gen_random_uuid(),
+  couple_id    uuid not null default public.my_couple_id()
+                 references public.couples (id) on delete cascade,
+  name         text not null,
+  city         text not null,
+  category     text not null,
+  lat          double precision not null,
+  lng          double precision not null,
+  description  text,
+  created_by   uuid not null references auth.users (id) on delete cascade,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+
+create index if not exists places_couple_id_idx on public.places (couple_id);
+
+drop trigger if exists places_touch_updated_at on public.places;
+create trigger places_touch_updated_at
+  before update on public.places
+  for each row execute function public.touch_updated_at();
+
+alter table public.places enable row level security;
+
+drop policy if exists "casal le lugares"    on public.places;
+drop policy if exists "casal cria lugares"  on public.places;
+drop policy if exists "casal edita lugares" on public.places;
+drop policy if exists "casal apaga lugares" on public.places;
+
+create policy "casal le lugares" on public.places
+  for select using (couple_id = public.my_couple_id());
+
+create policy "casal cria lugares" on public.places
+  for insert with check (
+    couple_id = public.my_couple_id() and created_by = auth.uid()
+  );
+
+create policy "casal edita lugares" on public.places
+  for update using (couple_id = public.my_couple_id())
+          with check (couple_id = public.my_couple_id());
+
+create policy "casal apaga lugares" on public.places
+  for delete using (couple_id = public.my_couple_id());
+
+do $$
+begin
+  alter publication supabase_realtime add table public.places;
+exception
+  when duplicate_object then null;
+end $$;

@@ -119,9 +119,10 @@ repositório (avisa por e-mail antes).
 
 A barra de baixo tem cinco abas:
 
-- **🗺️ Mapa** — os 46 pins, filtro por categoria, botão "onde eu estou" e
-  link "como chegar" (abre a rota no app de mapas do celular). O mapa
-  fica montado o tempo todo, então trocar de aba não perde o zoom.
+- **🗺️ Mapa** — os 46 pins mais os que vocês cadastrarem, filtro por
+  categoria, botão "onde eu estou", link "como chegar" (abre a rota no
+  app de mapas do celular) e **+ Novo lugar**. O mapa fica montado o
+  tempo todo, então trocar de aba não perde o zoom.
 - **🔎 Explorar** — a mesma coleção em lista: busca por nome ou cidade
   (ignora acento), filtros de categoria, cidade e visitado/faltando,
   ordenação alfabética, por cidade ou **por distância de onde você está**.
@@ -140,6 +141,35 @@ A barra de baixo tem cinco abas:
 
 Qualquer lugar escolhido na lista, no diário ou no sorteio abre o mapa
 já centralizado nele, com o balão aberto.
+
+### Lugares criados por vocês
+
+O botão **+ Novo lugar** no mapa liga o modo de escolha: toque onde fica
+o lugar (ou **📍 Estou aqui**, que é o caso que justifica a feature —
+você está no quiosque e cadastra na hora), o pin cai arrastável e a
+folha de baixo pede nome, cidade, categoria e descrição. Lugar de vocês
+mostra o selinho **NOSSO** na lista e no balão, e o balão ganha um
+**✏️ Corrigir** que reabre a mesma folha, pin arrastável incluso.
+
+Três decisões que valem saber:
+
+- **Contam nos troféus.** O "de 46" deixou de ser fixo: cadastrar um
+  lugar mexe no total, nas barras de categoria e cidade, e no `👑 Rota
+  completa`. A tela de Troféus mostra `46 do mapa + N nossos` para o
+  número nunca ficar misterioso.
+- **Não dá para apagar lugar que tem visita.** O botão fica desligado
+  explicando o porquê — é preciso apagar as visitas antes. Como
+  `visits.place_id` não tem FK, o banco não faria cascade, e a alternativa
+  seria varrer visitas e fotos junto sem querer.
+- **As categorias continuam as 6 do código.** A coluna `category` é
+  texto livre no banco, então criar uma nova mais tarde não vai pedir
+  migração — só mexer em `CATEGORIES`.
+
+Os 46 originais seguem em [places.js](src/data/places.js), iguais para
+todo mundo; a tabela `places` é só o que cada casal acrescenta. A
+coleção mesclada sai de [usePlaces.js](src/hooks/usePlaces.js), e é dela
+que mapa, lista, troféus e perfil leem — importar `PLACES` direto daria
+sempre um recorte incompleto.
 
 ### Lista de desejos ("quero ir")
 
@@ -199,9 +229,10 @@ numa miniatura abre o visualizador, com navegação e apagar.
   Búzios, Cabo Frio, Arraial do Cabo, São Pedro da Aldeia e Carapebus.
   Coordenadas vindas do OpenStreetMap; itens com `approx: true` foram
   posicionados manualmente e podem ser ajustados.
-- Para **adicionar um ponto**, basta acrescentar um objeto no array `PLACES`
-  (id único, nome, cidade, categoria, lat/lng, descrição). As telas de
-  lista e troféus se ajustam sozinhas.
+- Para **adicionar um ponto para todo mundo**, acrescente um objeto no
+  array `PLACES` (id único, nome, cidade, categoria, lat/lng, descrição)
+  e dê push. Para adicionar só para o seu casal — e do celular, no meio
+  do passeio — use o **+ Novo lugar** no mapa.
 - Troféus e recordes são **derivados** das visitas em
   [src/lib/stats.js](src/lib/stats.js) — nada de novo é gravado no banco,
   então mexer nas conquistas não precisa de migração.
@@ -218,5 +249,4 @@ numa miniatura abre o visualizador, com navegação e apagar.
    sorteio de passeio, perfil do casal~~ ✅
 4. ~~Upload de fotos com compressão no cliente (Supabase Storage)~~ ✅
 5. ~~Lista de desejos ("quero ir")~~ ✅
-6. Pontos criados pelo próprio casal — tabela `places`, escolher a
-   coordenada no mapa, e o "de 46" deixando de ser fixo
+6. ~~Pontos criados pelo próprio casal~~ ✅

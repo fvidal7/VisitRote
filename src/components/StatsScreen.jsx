@@ -44,8 +44,11 @@ function Bar({ label, done, total, pct, color }) {
   )
 }
 
-export default function StatsScreen({ visits, byPlace }) {
-  const s = useMemo(() => buildStats(visits, byPlace), [visits, byPlace])
+export default function StatsScreen({ visits, byPlace, places }) {
+  const s = useMemo(
+    () => buildStats(visits, byPlace, places.all),
+    [visits, byPlace, places.all]
+  )
   const { records } = s
 
   return (
@@ -62,6 +65,12 @@ export default function StatsScreen({ visits, byPlace }) {
             <span>/{s.total}</span>
           </p>
           <p className="muted">lugares visitados</p>
+          {places.counts.nossos > 0 && (
+            <p className="muted small">
+              {places.counts.mapa} do mapa + {places.counts.nossos}{' '}
+              {places.counts.nossos === 1 ? 'nosso' : 'nossos'}
+            </p>
+          )}
           <p className="muted small">
             {plural(records.totalVisitas, 'visita registrada', 'visitas registradas')}
           </p>
@@ -128,7 +137,7 @@ export default function StatsScreen({ visits, byPlace }) {
               <li>
                 <span>🥇 Primeiro passeio</span>
                 <strong>
-                  {placeOfVisit(records.primeira).name} ·{' '}
+                  {placeOfVisit(records.primeira, places.byId).name} ·{' '}
                   {formatDate(records.primeira.visited_on)}
                 </strong>
               </li>
@@ -137,7 +146,7 @@ export default function StatsScreen({ visits, byPlace }) {
               <li>
                 <span>🕒 Último passeio</span>
                 <strong>
-                  {placeOfVisit(records.ultima).name} ·{' '}
+                  {placeOfVisit(records.ultima, places.byId).name} ·{' '}
                   {formatDate(records.ultima.visited_on)}
                 </strong>
               </li>

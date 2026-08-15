@@ -477,10 +477,6 @@ export const PLACES = [
   },
 ]
 
-// ── Índices derivados (lista, diário e troféus) ───────────────────────
-
-export const PLACE_BY_ID = Object.fromEntries(PLACES.map((p) => [p.id, p]))
-
-export const CITIES = [...new Set(PLACES.map((p) => baseCity(p.city)))].sort(
-  (a, b) => a.localeCompare(b, 'pt-BR')
-)
+// Os índices derivados (byId, cities) vivem em src/hooks/usePlaces.js,
+// porque precisam misturar esta lista com os lugares que o casal
+// cadastrou — daqui sairia sempre um recorte incompleto.

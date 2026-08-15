@@ -44,11 +44,13 @@ export default function PlaceMarker({
   nameOf,
   photos,
   wished,
+  nosso,
   focusKey,
   onAdd,
   onUpdate,
   onRemove,
   onToggleWish,
+  onEdit,
 }) {
   const cat = CATEGORIES[place.category]
   const [adding, setAdding] = useState(false)
@@ -83,8 +85,9 @@ export default function PlaceMarker({
           <h3>{place.name}</h3>
           <p className="meta">
             {cat.emoji} {cat.label} · {place.city}
+            {nosso && <span className="tag-nosso">nosso</span>}
           </p>
-          <p className="desc">{place.description}</p>
+          {place.description && <p className="desc">{place.description}</p>}
           {place.approx && <p className="approx">📍 Localização aproximada</p>}
 
           <VisitList
@@ -114,14 +117,21 @@ export default function PlaceMarker({
                   {wished ? '💛 Está na lista de desejos' : '🤍 Quero ir'}
                 </button>
               )}
-              <a
-                className="route-link"
-                href={directionsUrl(place)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                🧭 Como chegar
-              </a>
+              <div className="popup-links">
+                <a
+                  className="route-link"
+                  href={directionsUrl(place)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  🧭 Como chegar
+                </a>
+                {nosso && onEdit && (
+                  <button className="route-link as-btn" onClick={onEdit}>
+                    ✏️ Corrigir
+                  </button>
+                )}
+              </div>
             </>
           )}
         </div>

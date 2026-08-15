@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CATEGORIES, CITIES, PLACES, baseCity } from '../data/places'
+import { CATEGORIES, baseCity } from '../data/places'
 import { useGeolocation } from '../hooks/useGeolocation'
 import {
   directionsUrl,
@@ -25,6 +25,7 @@ const norm = (s) =>
     .toLowerCase()
 
 export default function ListScreen({
+  places,
   byPlace,
   nameOf,
   photos,
@@ -51,7 +52,7 @@ export default function ListScreen({
 
   const lista = useMemo(() => {
     const q = norm(query.trim())
-    const out = PLACES.filter((p) => {
+    const out = places.all.filter((p) => {
       if (category !== 'todos' && p.category !== category) return false
       if (city !== 'todas' && baseCity(p.city) !== city) return false
       const visitado = (byPlace[p.id]?.length ?? 0) > 0
@@ -75,7 +76,7 @@ export default function ListScreen({
       )
     }
     return out.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
-  }, [query, category, city, status, order, position, byPlace, wishes])
+  }, [query, category, city, status, order, position, byPlace, wishes, places.all])
 
   // Ordem de preferência: o que vocês já quiseram ir > o que ainda
   // falta > qualquer um. Assim o sorteio puxa da lista de desejos
@@ -145,7 +146,7 @@ export default function ListScreen({
       <div className="selects">
         <select value={city} onChange={(e) => setCity(e.target.value)}>
           <option value="todas">Todas as cidades</option>
-          {CITIES.map((c) => (
+          {places.cities.map((c) => (
             <option key={c} value={c}>
               {c}
             </option>
@@ -193,6 +194,9 @@ export default function ListScreen({
                   <strong>{place.name}</strong>
                   <span className="place-meta">
                     {place.city}
+                    {places.ehNosso(place) && (
+                      <span className="tag-nosso">nosso</span>
+                    )}
                     {order === 'perto' && position && (
                       <> · {formatDistance(distanceKm(position, place))}</>
                     )}
@@ -209,7 +213,9 @@ export default function ListScreen({
 
               {open && (
                 <div className="place-body">
-                  <p className="desc">{place.description}</p>
+                  {place.description && (
+                    <p className="desc">{place.description}</p>
+                  )}
                   {place.approx && (
                     <p className="approx">📍 Localização aproximada</p>
                   )}

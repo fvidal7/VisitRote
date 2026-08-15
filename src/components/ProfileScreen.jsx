@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { PLACES } from '../data/places'
 import { useInstallPrompt } from '../hooks/useInstallPrompt'
 import { formatDate, plural } from '../lib/format'
 import { placeOfVisit } from '../lib/stats'
@@ -20,13 +19,13 @@ function baixar(nome, tipo, conteudo) {
   URL.revokeObjectURL(url)
 }
 
-function paraCSV(visits, nameOf) {
+function paraCSV(visits, nameOf, byId) {
   const campo = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
   const linhas = [['data', 'lugar', 'cidade', 'quem marcou', 'nota']]
   for (const v of [...visits].sort((a, b) =>
     a.visited_on.localeCompare(b.visited_on)
   )) {
-    const place = placeOfVisit(v)
+    const place = placeOfVisit(v, byId)
     linhas.push([
       v.visited_on,
       place.name,
@@ -45,6 +44,7 @@ export default function ProfileScreen({
   couple,
   members,
   visits,
+  places,
   byPlace,
   photoCount = 0,
   wishCount = 0,
@@ -57,7 +57,7 @@ export default function ProfileScreen({
   const { available, install } = useInstallPrompt()
   const [atualizando, setAtualizando] = useState(false)
 
-  const visitedCount = PLACES.filter((p) => byPlace[p.id]?.length).length
+  const visitedCount = places.all.filter((p) => byPlace[p.id]?.length).length
   const ultima = [...visits].sort((a, b) =>
     b.visited_on.localeCompare(a.visited_on)
   )[0]
@@ -77,7 +77,7 @@ export default function ProfileScreen({
       <section className="card couple-card">
         <p className="couple-name">{couple ?? 'Nosso casal'}</p>
         <p className="muted">
-          {visitedCount} de {PLACES.length} lugares ·{' '}
+          {visitedCount} de {places.all.length} lugares ·{' '}
           {plural(visits.length, 'visita', 'visitas')}
           {photoCount > 0 && <> · {plural(photoCount, 'foto', 'fotos')}</>}
         </p>
@@ -88,7 +88,7 @@ export default function ProfileScreen({
         )}
         {ultima && (
           <p className="muted small">
-            Último passeio: {placeOfVisit(ultima).name} em{' '}
+            Último passeio: {placeOfVisit(ultima, places.byId).name} em{' '}
             {formatDate(ultima.visited_on)}
           </p>
         )}
@@ -137,7 +137,7 @@ export default function ProfileScreen({
               baixar(
                 'visitrote.csv',
                 'text/csv;charset=utf-8',
-                paraCSV(visits, nameOf)
+                paraCSV(visits, nameOf, places.byId)
               )
             }
             disabled={visits.length === 0}
@@ -181,7 +181,7 @@ export default function ProfileScreen({
       </button>
 
       <p className="footer-note">
-        VisitRote · {PLACES.length} lugares no mapa · feito com 💚
+        VisitRote · {places.all.length} lugares no mapa · feito com 💚
       </p>
     </div>
   )

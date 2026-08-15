@@ -7,6 +7,7 @@ import VisitForm from './VisitForm'
 
 export default function DiaryScreen({
   visits,
+  places,
   nameOf,
   photos,
   onUpdate,
@@ -58,7 +59,7 @@ export default function DiaryScreen({
 
           <ul className="timeline">
             {doMes.map((v) => {
-              const place = placeOfVisit(v)
+              const place = placeOfVisit(v, places.byId)
               const cat = CATEGORIES[place.category]
               const autor = nameOf?.(v.created_by)
               return (
