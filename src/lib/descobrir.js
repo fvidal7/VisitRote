@@ -118,11 +118,41 @@ async function pedir(url, { prazo = PRAZO_PADRAO, ...opcoes } = {}) {
 
 // ── 1. Que região é essa? ───────────────────────────────────────────
 
+// O Nominatim responde com qualquer coisa que case com o texto, e "ter
+// boundingbox" não separa nada: loja, rua e prédio também têm. Buscar
+// "Zona Sul - RJ" devolve seis supermercados da rede Zona Sul, e o app
+// os oferecia como se fossem regiões.
+//
+// Escolher um deles não dava erro, dava coisa pior: loja é `way`, não
+// `relation`, então a busca pelo contorno era pulada e sobrava o
+// retângulo — 31 por 66 metros, o prédio do mercado. Dentro dele não há
+// ponto turístico nenhum, e o casal ficava esperando por nada.
+//
+// Região de verdade é `boundary` (limite administrativo) ou `place`
+// (cidade, vila, bairro, ilha). O resto não é lugar onde se passeia, é
+// lugar onde se está.
+const CATEGORIAS_DE_REGIAO = new Set(['boundary', 'place'])
+
+// A categoria é um atalho; o critério de verdade é a moldura ter tamanho.
+// "Chapada Diamantina" existe no OSM só como um ponto solto, e o
+// Nominatim devolve uma moldura de 10 por 10 metros para ele — buscar
+// passeios ali dá o mesmo nada que o supermercado dava, e demoraria o
+// mesmo tanto para não achar. Meio quilômetro de lado descarta esses sem
+// ameaçar bairro nenhum: Copacabana, o menor caso real que medi, tem 10
+// km².
+const AREA_MINIMA_KM2 = 0.25
+
+// Pedimos mais do que vamos mostrar porque os filtros cortam: numa busca
+// em que as primeiras respostas são comércio, os 6 de antes podiam virar
+// zero e esconder a cidade que estava logo abaixo.
+const PEDIDOS_AO_NOMINATIM = 15
+const REGIOES_NA_TELA = 6
+
 export async function buscarRegioes(termo) {
   const url = `${NOMINATIM}?${new URLSearchParams({
     q: termo,
     format: 'jsonv2',
-    limit: '6',
+    limit: String(PEDIDOS_AO_NOMINATIM),
     addressdetails: '1',
     'accept-language': 'pt-BR',
   })}`
@@ -130,7 +160,7 @@ export async function buscarRegioes(termo) {
   const data = await pedir(url)
 
   const achados = data
-    .filter((r) => r.boundingbox)
+    .filter((r) => r.boundingbox && CATEGORIAS_DE_REGIAO.has(r.category))
     .map((r) => {
       const [minLat, maxLat, minLng, maxLng] = r.boundingbox.map(Number)
       const nome =
@@ -144,6 +174,12 @@ export async function buscarRegioes(termo) {
         { lat: minLat, lng: minLng },
         { lat: maxLat, lng: minLng }
       )
+
+      // A comparação é antes do arredondamento de propósito: `area` é
+      // inteiro para a tela, e 0,3 km² arredondado viraria 0.
+      const area = largura * altura
+      if (area < AREA_MINIMA_KM2) return null
+
       return {
         nome,
         detalhe: [endereco.state, endereco.country].filter(Boolean).join(', '),
@@ -153,13 +189,14 @@ export async function buscarRegioes(termo) {
         maxLat,
         minLng,
         maxLng,
-        area: Math.round(largura * altura),
+        area: Math.round(area),
         fonte: `osm:${r.osm_type}/${r.osm_id}`,
         // O contorno de verdade do município, quando existe. Sem ele a
         // busca usaria só o retângulo, que em Ouro Preto invade Mariana.
         areaOsm: r.osm_type === 'relation' ? 3600000000 + Number(r.osm_id) : null,
       }
     })
+    .filter(Boolean)
 
   // O Nominatim costuma devolver a mesma cidade duas vezes (o ponto e o
   // contorno). Duas linhas idênticas na tela só confundem — e entre as
@@ -170,7 +207,10 @@ export async function buscarRegioes(termo) {
     const atual = unicos.get(chave)
     if (!atual || (!atual.areaOsm && a.areaOsm)) unicos.set(chave, a)
   }
-  return [...unicos.values()]
+  // O corte é aqui, e não no pedido: o Nominatim já devolve por
+  // relevância, então sobram as 6 mais relevantes que sobreviveram ao
+  // filtro — em vez das 6 primeiras de qualquer tipo.
+  return [...unicos.values()].slice(0, REGIOES_NA_TELA)
 }
 
 // Zoom que faz a moldura caber na tela — o mapa abre já mostrando a

@@ -251,6 +251,18 @@ públicos e gratuitos, em [descobrir.js](src/lib/descobrir.js).
 
 Detalhes que custaram para acertar:
 
+- **Nem todo resultado do Nominatim é uma região.** Ele responde com o
+  que casar com o texto, e "ter `boundingbox`" não separa nada — loja,
+  rua e prédio também têm. Buscar `Zona Sul - RJ` devolve seis
+  supermercados da rede Zona Sul, e escolher um não dava erro: dava
+  espera. Loja é `way`, não `relation`, então a busca pelo contorno era
+  pulada e sobrava o retângulo de 31 por 66 metros, o prédio do mercado.
+  Passam só `category` `boundary` ou `place`, e só com moldura de pelo
+  menos 0,25 km² — a categoria é atalho, o critério é a região ter
+  tamanho. `Chapada Diamantina` existe no OSM só como ponto solto, com
+  moldura de 10 metros, e cai nesse segundo filtro. O certo ali é buscar
+  o município (`Lençóis, Bahia`), como em `Copacabana` e `Ipanema`, que
+  são relações administrativas de verdade e funcionam.
 - **Busca pelo contorno, não pelo retângulo.** O retângulo em volta de
   Ouro Preto engole meia Mariana — e ainda é pesado o bastante para o
   Overpass desistir no meio. Com o contorno (`area(3600…)`) vêm só os
