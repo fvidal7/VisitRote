@@ -237,6 +237,14 @@ export function usePlaces(session, regioes) {
     [all, regioesTodas]
   )
 
+  const counts = useMemo(
+    () => ({
+      mapa: daRegiao.filter((p) => !ehNosso(p)).length,
+      nossos: daRegiao.filter(ehNosso).length,
+    }),
+    [daRegiao]
+  )
+
   return useMemo(
     () => ({
       all,
@@ -244,15 +252,17 @@ export function usePlaces(session, regioes) {
       daRegiao,
       cities,
       cityGroups,
-      counts: {
-        mapa: daRegiao.filter((p) => !ehNosso(p)).length,
-        nossos: daRegiao.filter(ehNosso).length,
-      },
+      counts,
+      // O selo "nosso" só quer dizer alguma coisa onde há lugar do mapa
+      // para contrastar. Numa região importada — ou num espaço sem
+      // pacote, onde tudo é importado — ele apareceria em todos os pinos
+      // e não separaria nada: marcar tudo é o mesmo que não marcar.
+      distingueNossos: counts.mapa > 0,
       ehNosso,
       save,
       remove,
       importar,
     }),
-    [all, byId, daRegiao, cities, cityGroups, save, remove, importar]
+    [all, byId, daRegiao, cities, cityGroups, counts, save, remove, importar]
   )
 }

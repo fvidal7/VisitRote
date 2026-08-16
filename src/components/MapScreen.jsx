@@ -197,7 +197,7 @@ export default function MapScreen({
             nameOf={nameOf}
             photos={photos}
             wished={wishes.has(place.id)}
-            nosso={places.ehNosso(place)}
+            nosso={places.ehNosso(place) && places.distingueNossos}
             focusKey={focus?.place.id === place.id ? focus.key : null}
             onAdd={(data) => onAdd(place.id, data)}
             onUpdate={onUpdate}

@@ -1,3 +1,5 @@
+import { useVoz } from '../lib/voz'
+
 /**
  * O primeiro acesso de um espaço que não carrega pacote embutido: não há
  * mapa para mostrar porque ainda não há região nenhuma.
@@ -9,6 +11,8 @@
  * descobre usando.
  */
 export default function WelcomeScreen({ nome, onEscolherRegiao, onSignOut }) {
+  const dizer = useVoz()
+
   return (
     <div className="auth-screen">
       <div className="auth-card welcome-card">
@@ -18,8 +22,10 @@ export default function WelcomeScreen({ nome, onEscolherRegiao, onSignOut }) {
         </p>
 
         <p className="welcome-texto">
-          Aqui vocês marcam os lugares que já visitaram e vão vendo o mapa
-          se preencher.
+          {dizer(
+            'Aqui você marca os lugares que já visitou e vai vendo o mapa se preencher.',
+            'Aqui vocês marcam os lugares que já visitaram e vão vendo o mapa se preencher.'
+          )}
         </p>
         <p className="welcome-texto">
           Para começar, escolha a região onde você mora. O app procura no

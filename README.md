@@ -135,9 +135,9 @@ A barra de baixo tem cinco abas:
 - **🏆 Troféus** — progresso por categoria e por cidade, 16 conquistas
   (todas as cachoeiras, uma cidade inteira, 3 lugares no mesmo dia…) e
   recordes: primeiro passeio, lugar preferido, mês mais corrido.
-- **💑 Nós** — nome do casal e os dois membros, estado da sincronização
-  com botão de forçar, exportação do diário em CSV/JSON, instalação do
-  PWA e sair.
+- **💑 Nós** (ou **👤 Perfil**, ver abaixo) — nome do espaço e seus
+  membros, estado da sincronização com botão de forçar, exportação do
+  diário em CSV/JSON, instalação do PWA e sair.
 
 Qualquer lugar escolhido na lista, no diário ou no sorteio abre o mapa
 já centralizado nele, com o balão aberto.
@@ -150,6 +150,10 @@ você está no quiosque e cadastra na hora), o pin cai arrastável e a
 folha de baixo pede nome, cidade, categoria e descrição. Lugar de vocês
 mostra o selinho **NOSSO** na lista e no balão, e o balão ganha um
 **✏️ Corrigir** que reabre a mesma folha, pin arrastável incluso.
+
+O selinho só aparece onde distingue alguma coisa. Numa região importada
+— ou num espaço sem pacote embutido — todo lugar é de vocês, e marcar
+todos é o mesmo que não marcar nenhum: ali ele some.
 
 Três decisões que valem saber:
 
@@ -177,6 +181,37 @@ Os 46 do código são a **região de casa** (`REGIAO_BASE` em
 [places.js](src/data/places.js)): não se apaga, e é onde cai todo lugar
 com `region_id` nulo. As outras — a viagem para Ouro Preto, o fim de
 semana na serra — ficam na tabela `regions`, uma por espaço.
+
+### Como o app se refere a você
+
+Num espaço de uma pessoa só, `💑 Nós` e `Nosso diário` passam a mentir.
+Neutralizar tudo consertaria o texto de quem está sozinho apagando o
+afeto de quem não está, então cada tela diz as duas versões e escolhe
+pelo número de membros, em [voz.js](src/lib/voz.js):
+
+| Sozinho | Acompanhado |
+| --- | --- |
+| 👤 Perfil | 💑 Nós |
+| Meu espaço | Nosso casal |
+| 📖 Meu diário | 📖 Nosso diário |
+| Minhas regiões | Nossas regiões |
+| Meus dados | Nossos dados |
+
+As duas versões ficam lado a lado no ponto de uso, e não numa tabela
+central de strings: tabela central some do campo de visão de quem edita a
+tela, e é assim que copy apodrece. Um espaço que ganhe uma segunda pessoa
+vira plural sozinho.
+
+O que acontece **antes do login** não passa por aí — título da aba,
+manifesto do PWA e tela de entrar são neutros para todos, inclusive para
+o casal, porque ali ainda não se sabe quem está entrando. O manifesto
+também deixou de citar Rio das Ostras: ele é o texto do convite de
+instalação, igual para todo mundo.
+
+Os troféus no plural (**Exploradores**, **Contadores de história**,
+**Donos da cidade**) ficaram como estão, de propósito: adaptá-los
+significaria duplicar a tabela de conquistas inteira por causa de três
+nomes, e nome de conquista lê como título, não como frase sobre você.
 
 ### Pacote de região embutido
 

@@ -9,10 +9,13 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'VisitRote — Nosso mapa de passeios',
+        name: 'VisitRote — mapa de passeios',
         short_name: 'VisitRote',
+        // Sem "Rio das Ostras" e sem "juntos": este texto é o que
+        // aparece no convite de instalação do PWA, igual para todo
+        // mundo, e um espaço novo escolhe a própria região.
         description:
-          'Mapa dos pontos turísticos da região de Rio das Ostras para marcar os que já visitamos juntos.',
+          'Marque no mapa os pontos turísticos que você já visitou e acompanhe o que ainda falta.',
         lang: 'pt-BR',
         theme_color: '#0d9488',
         background_color: '#f0fdfa',

@@ -31,7 +31,9 @@ export default function Auth({ onSignIn }) {
     <div className="auth-screen">
       <form className="auth-card" onSubmit={handleSubmit}>
         <h1>🗺️ VisitRote</h1>
-        <p className="auth-sub">Nosso mapa de passeios</p>
+        {/* Neutro de proposito: aqui ainda nao se sabe quem esta entrando,
+            nem se o espaco tem uma pessoa ou duas. */}
+        <p className="auth-sub">Mapa de passeios</p>
 
         <label htmlFor="email">E-mail</label>
         <input

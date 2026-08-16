@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { formatDate, formatMonth, plural } from '../lib/format'
 import { buildStats, placeOfVisit } from '../lib/stats'
+import { useVoz } from '../lib/voz'
 
 const R = 52
 const CIRC = 2 * Math.PI * R
@@ -45,6 +46,7 @@ function Bar({ label, done, total, pct, color }) {
 }
 
 export default function StatsScreen({ visits, byPlace, places, regioes }) {
+  const dizer = useVoz()
   // Os troféus seguem a região aberta no mapa. Sem isso, uma região nova
   // diluiria o progresso de todas as outras e a 👑 Rota completa viraria
   // um alvo que só se afasta.
@@ -78,7 +80,9 @@ export default function StatsScreen({ visits, byPlace, places, regioes }) {
           {places.counts.mapa > 0 && places.counts.nossos > 0 && (
             <p className="muted small">
               {places.counts.mapa} do mapa + {places.counts.nossos}{' '}
-              {places.counts.nossos === 1 ? 'nosso' : 'nossos'}
+              {places.counts.nossos === 1
+                ? dizer('meu', 'nosso')
+                : dizer('meus', 'nossos')}
             </p>
           )}
           <p className="muted small">

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { categoria } from '../data/places'
 import { formatLongDate, formatMonth, monthKey, plural } from '../lib/format'
 import { placeOfVisit } from '../lib/stats'
+import { useVoz } from '../lib/voz'
 import PhotoStrip from './PhotoStrip'
 import VisitForm from './VisitForm'
 
@@ -14,6 +15,7 @@ export default function DiaryScreen({
   onRemove,
   onShowMap,
 }) {
+  const dizer = useVoz()
   const [editando, setEditando] = useState(null)
 
   const meses = useMemo(() => {
@@ -34,7 +36,7 @@ export default function DiaryScreen({
   return (
     <div className="pane">
       <div className="pane-head">
-        <h2>📖 Nosso diário</h2>
+        <h2>{dizer('📖 Meu diário', '📖 Nosso diário')}</h2>
       </div>
 
       {visits.length === 0 ? (

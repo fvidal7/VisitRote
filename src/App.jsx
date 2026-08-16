@@ -17,6 +17,7 @@ import ProfileScreen from './components/ProfileScreen'
 import RegionSheet from './components/RegionSheet'
 import StatsScreen from './components/StatsScreen'
 import WelcomeScreen from './components/WelcomeScreen'
+import { VozProvider } from './lib/voz'
 
 function CarregandoScreen() {
   return (
@@ -140,12 +141,18 @@ export default function App() {
   // enquanto a lista não chega — e ela cobre a tela inteira.
   if (!membrosProntos || !regioes.carregado) return <CarregandoScreen />
 
+  // Uma pessoa só no espaço: "💑 Nós" e "Nosso diário" viram mentira, e
+  // cada tela troca para a versão no singular. Só é seguro decidir aqui
+  // porque a espera acima garante que `members` já chegou — antes dela,
+  // o app piscaria a palavra errada a cada abertura.
+  const sozinho = members.length === 1
+
   // Espaço sem pacote embutido e sem nada importado: não existe mapa a
   // mostrar ainda. A folha de região continua sendo a mesma do resto do
   // app — o primeiro acesso não ganha um fluxo próprio para manter.
   if (regioes.vazio) {
     return (
-      <>
+      <VozProvider value={sozinho}>
         <WelcomeScreen
           // Direto da lista, e não pelo `nameOf`: o fallback dele é
           // "você", que viraria "Boas-vindas, você!".
@@ -161,36 +168,18 @@ export default function App() {
             onClose={() => setRegionSheet(null)}
           />
         )}
-      </>
+      </VozProvider>
     )
   }
 
   return (
-    <div className="app">
-      <div className="screens">
-        {/* O mapa fica montado sempre: trocar de aba não perde o zoom. */}
-        <div className={tab === 'mapa' ? 'screen map-screen' : 'screen map-screen is-hidden'}>
-          <MapScreen
-            active={tab === 'mapa'}
-            places={places}
-            regioes={regioes}
-            onNovaRegiao={abrirRegiao}
-            byPlace={byPlace}
-            nameOf={nameOf}
-            photos={photos}
-            wishes={wishes}
-            sync={sync}
-            pendingCount={pendingCount}
-            focus={focus}
-            onAdd={registerVisit}
-            onUpdate={updateVisit}
-            onRemove={dropVisit}
-          />
-        </div>
-
-        {tab === 'lista' && (
-          <div className="screen">
-            <ListScreen
+    <VozProvider value={sozinho}>
+      <div className="app">
+        <div className="screens">
+          {/* O mapa fica montado sempre: trocar de aba não perde o zoom. */}
+          <div className={tab === 'mapa' ? 'screen map-screen' : 'screen map-screen is-hidden'}>
+            <MapScreen
+              active={tab === 'mapa'}
               places={places}
               regioes={regioes}
               onNovaRegiao={abrirRegiao}
@@ -198,72 +187,92 @@ export default function App() {
               nameOf={nameOf}
               photos={photos}
               wishes={wishes}
+              sync={sync}
+              pendingCount={pendingCount}
+              focus={focus}
               onAdd={registerVisit}
               onUpdate={updateVisit}
               onRemove={dropVisit}
-              onShowMap={showOnMap}
             />
           </div>
+
+          {tab === 'lista' && (
+            <div className="screen">
+              <ListScreen
+                places={places}
+                regioes={regioes}
+                onNovaRegiao={abrirRegiao}
+                byPlace={byPlace}
+                nameOf={nameOf}
+                photos={photos}
+                wishes={wishes}
+                onAdd={registerVisit}
+                onUpdate={updateVisit}
+                onRemove={dropVisit}
+                onShowMap={showOnMap}
+              />
+            </div>
+          )}
+
+          {tab === 'diario' && (
+            <div className="screen">
+              <DiaryScreen
+                visits={visits}
+                places={places}
+                nameOf={nameOf}
+                photos={photos}
+                onUpdate={updateVisit}
+                onRemove={dropVisit}
+                onShowMap={showOnMap}
+              />
+            </div>
+          )}
+
+          {tab === 'trofeus' && (
+            <div className="screen">
+              <StatsScreen
+                visits={visits}
+                byPlace={byPlace}
+                places={places}
+                regioes={regioes}
+              />
+            </div>
+          )}
+
+          {tab === 'nos' && (
+            <div className="screen">
+              <ProfileScreen
+                session={session}
+                couple={couple}
+                members={members}
+                visits={visits}
+                places={places}
+                regioes={regioes}
+                onAbrirRegiao={abrirRegiao}
+                byPlace={byPlace}
+                photoCount={photos.total}
+                wishCount={wishes.total}
+                sync={sync}
+                pendingCount={pendingCount}
+                nameOf={nameOf}
+                onRefresh={refresh}
+                onSignOut={signOut}
+              />
+            </div>
+          )}
+        </div>
+
+        {regionSheet && (
+          <RegionSheet
+            regiao={regionSheet.regiao}
+            regioes={regioes}
+            places={places}
+            onClose={() => setRegionSheet(null)}
+          />
         )}
 
-        {tab === 'diario' && (
-          <div className="screen">
-            <DiaryScreen
-              visits={visits}
-              places={places}
-              nameOf={nameOf}
-              photos={photos}
-              onUpdate={updateVisit}
-              onRemove={dropVisit}
-              onShowMap={showOnMap}
-            />
-          </div>
-        )}
-
-        {tab === 'trofeus' && (
-          <div className="screen">
-            <StatsScreen
-              visits={visits}
-              byPlace={byPlace}
-              places={places}
-              regioes={regioes}
-            />
-          </div>
-        )}
-
-        {tab === 'nos' && (
-          <div className="screen">
-            <ProfileScreen
-              session={session}
-              couple={couple}
-              members={members}
-              visits={visits}
-              places={places}
-              regioes={regioes}
-              onAbrirRegiao={abrirRegiao}
-              byPlace={byPlace}
-              photoCount={photos.total}
-              wishCount={wishes.total}
-              sync={sync}
-              pendingCount={pendingCount}
-              nameOf={nameOf}
-              onRefresh={refresh}
-              onSignOut={signOut}
-            />
-          </div>
-        )}
+        <BottomNav tab={tab} onChange={setTab} />
       </div>
-
-      {regionSheet && (
-        <RegionSheet
-          regiao={regionSheet.regiao}
-          regioes={regioes}
-          places={places}
-          onClose={() => setRegionSheet(null)}
-        />
-      )}
-
-      <BottomNav tab={tab} onChange={setTab} />
-    </div>
+    </VozProvider>
   )
 }

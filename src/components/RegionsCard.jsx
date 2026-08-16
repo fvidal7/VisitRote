@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { REGIAO_BASE, regiaoDe } from '../data/places'
 import { moldura } from '../hooks/useRegions'
 import { plural } from '../lib/format'
+import { useVoz } from '../lib/voz'
 import { baixar, planejar } from '../lib/tiles'
 
 /**
@@ -11,6 +12,7 @@ import { baixar, planejar } from '../lib/tiles'
  * faz efeito.
  */
 export default function RegionsCard({ regioes, places, byPlace, onAbrir }) {
+  const dizer = useVoz()
   const [baixando, setBaixando] = useState(null) // { id, feitos, total }
   const [erro, setErro] = useState(null)
   const pararRef = useRef(false)
@@ -68,7 +70,7 @@ export default function RegionsCard({ regioes, places, byPlace, onAbrir }) {
 
   return (
     <section className="card">
-      <h3>Nossas regiões</h3>
+      <h3>{dizer('Minhas regiões', 'Nossas regiões')}</h3>
       <p className="muted small">
         O progresso e os troféus são contados por região.
       </p>

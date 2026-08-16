@@ -8,6 +8,7 @@ import {
   formatDistance,
   plural,
 } from '../lib/format'
+import { useVoz } from '../lib/voz'
 import VisitForm from './VisitForm'
 import VisitList from './VisitList'
 
@@ -38,6 +39,7 @@ export default function ListScreen({
   onRemove,
   onShowMap,
 }) {
+  const dizer = useVoz()
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('todos')
   const [city, setCity] = useState('todas')
@@ -231,8 +233,8 @@ export default function ListScreen({
                   <strong>{place.name}</strong>
                   <span className="place-meta">
                     {place.city}
-                    {places.ehNosso(place) && (
-                      <span className="tag-nosso">nosso</span>
+                    {places.ehNosso(place) && places.distingueNossos && (
+                      <span className="tag-nosso">{dizer('meu', 'nosso')}</span>
                     )}
                     {order === 'perto' && position && (
                       <> · {formatDistance(distanceKm(position, place))}</>

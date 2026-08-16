@@ -10,6 +10,7 @@ import {
 } from '../lib/descobrir'
 import { plural } from '../lib/format'
 import { baixar, planejar } from '../lib/tiles'
+import { useVoz } from '../lib/voz'
 
 /**
  * Trazer uma região nova para o mapa, em três passos: achar a região,
@@ -27,6 +28,7 @@ export default function RegionSheet({
   places,
   onClose,
 }) {
+  const dizer = useVoz()
   const [passo, setPasso] = useState(existente ? 'lista' : 'busca')
   const [termo, setTermo] = useState('')
   const [achados, setAchados] = useState(null)
@@ -185,7 +187,10 @@ export default function RegionSheet({
             type="search"
             value={termo}
             onChange={(e) => setTermo(e.target.value)}
-            placeholder="Que região vocês querem no mapa?"
+            placeholder={dizer(
+              'Que região você quer no mapa?',
+              'Que região vocês querem no mapa?'
+            )}
             autoFocus
           />
           <button type="submit" className="primary" disabled={ocupado !== null}>

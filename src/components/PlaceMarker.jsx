@@ -3,6 +3,7 @@ import L from 'leaflet'
 import { Marker, Popup } from 'react-leaflet'
 import { categoria } from '../data/places'
 import { directionsUrl } from '../lib/format'
+import { useVoz } from '../lib/voz'
 import VisitForm from './VisitForm'
 import VisitList from './VisitList'
 
@@ -52,6 +53,7 @@ export default function PlaceMarker({
   onToggleWish,
   onEdit,
 }) {
+  const dizer = useVoz()
   const cat = categoria(place.category)
   const [adding, setAdding] = useState(false)
   const boxRef = useRef(null)
@@ -85,7 +87,7 @@ export default function PlaceMarker({
           <h3>{place.name}</h3>
           <p className="meta">
             {cat.emoji} {cat.label} · {place.city}
-            {nosso && <span className="tag-nosso">nosso</span>}
+            {nosso && <span className="tag-nosso">{dizer('meu', 'nosso')}</span>}
           </p>
           {place.description && <p className="desc">{place.description}</p>}
           {place.approx && <p className="approx">📍 Localização aproximada</p>}

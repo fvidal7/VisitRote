@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useInstallPrompt } from '../hooks/useInstallPrompt'
 import { formatDate, plural } from '../lib/format'
 import { placeOfVisit } from '../lib/stats'
+import { useVoz } from '../lib/voz'
 import RegionsCard from './RegionsCard'
 
 const SYNC_TEXT = {
@@ -57,6 +58,7 @@ export default function ProfileScreen({
   onSignOut,
   onAbrirRegiao,
 }) {
+  const dizer = useVoz()
   const { available, install } = useInstallPrompt()
   const [atualizando, setAtualizando] = useState(false)
 
@@ -74,11 +76,11 @@ export default function ProfileScreen({
   return (
     <div className="pane">
       <div className="pane-head">
-        <h2>💑 Nós</h2>
+        <h2>{dizer('👤 Perfil', '💑 Nós')}</h2>
       </div>
 
       <section className="card couple-card">
-        <p className="couple-name">{couple ?? 'Nosso casal'}</p>
+        <p className="couple-name">{couple ?? dizer('Meu espaço', 'Nosso casal')}</p>
         <p className="muted">
           {visitedCount} de {places.all.length} lugares ·{' '}
           {plural(visits.length, 'visita', 'visitas')}
@@ -137,7 +139,7 @@ export default function ProfileScreen({
       </section>
 
       <section className="card">
-        <h3>Nossos dados</h3>
+        <h3>{dizer('Meus dados', 'Nossos dados')}</h3>
         <p className="muted small">
           Baixe uma cópia do diário para guardar fora do app.
         </p>
