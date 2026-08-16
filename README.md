@@ -65,12 +65,17 @@ Ele abre em tela cheia, como app.
    Security, o bucket privado `fotos` e liga o realtime. É idempotente:
    pode rodar de novo, e é assim que chegam as seções novas.
 3. **Authentication → Providers → Email**: desligar *"Enable sign ups"*.
-   As contas são criadas à mão, ninguém de fora se cadastra.
+   As contas são criadas à mão, ninguém de fora se cadastra. Não existe
+   tela de cadastro no app, e para um punhado de pessoas isso é economia,
+   não gambiarra.
 4. **Authentication → Users → Add user** (com *Auto Confirm User* ligado)
-   para cada um dos dois, com e-mail e senha.
+   para cada pessoa que vai usar, com e-mail e senha. Sem o *Auto
+   Confirm* o login devolve "esse e-mail ainda não foi confirmado", que o
+   app traduz mas não tem como resolver.
 5. Editar [supabase/membros.sql](supabase/membros.sql) com os nomes e
-   e-mails reais e rodar. **Sem esse passo ninguém enxerga nada** — o RLS
-   libera cada pessoa só dentro do casal dela.
+   e-mails reais e rodar. **Sem esse passo a pessoa loga e não enxerga
+   nada** — é a linha em `members` que faz `my_couple_id()` responder, e é
+   contra ela que todo o RLS compara.
 6. **Project Settings → API**: copiar a *Project URL* e a chave *anon
    public* para um arquivo `.env` (veja [.env.example](.env.example)).
 7. Na Vercel, adicionar as mesmas duas variáveis em
@@ -79,15 +84,32 @@ Ele abre em tela cheia, como app.
 A chave `anon` é pública por design — ela vai no bundle do navegador. Quem
 protege os dados é o RLS. A chave `service_role` nunca deve ser usada aqui.
 
-### Multi-casal
+### Espaços
 
-O banco é dividido por casal: cada um enxerga só as próprias visitas. A
-coluna `visits.couple_id` tem como padrão a função `my_couple_id()`, então
-o banco carimba o casal sozinho e o app não precisa saber disso.
+O banco é dividido por **espaço**: quem está num não vê as visitas do
+outro. A coluna `visits.couple_id` tem como padrão a função
+`my_couple_id()`, então o banco carimba o espaço sozinho e o app não
+precisa saber disso.
 
-Para convidar outro casal: criar as duas contas em **Authentication →
-Users** e rodar o bloco "Casal 2" (comentado) do
-[membros.sql](supabase/membros.sql). Nada no código muda.
+Um espaço pode ter **duas pessoas ou uma só**. Nada no código exige duas:
+`members` não tem limite, o RLS compara contra o espaço e não contra o
+par, e as estatísticas são agregadas — nunca comparam uma pessoa com a
+outra. A tabela se chama `couples` por história, não por regra, e o app
+[fala no singular](#como-o-app-se-refere-a-você) com quem está sozinho.
+
+Para acrescentar alguém: criar as contas em **Authentication → Users** e
+rodar o bloco correspondente (comentado) do
+[membros.sql](supabase/membros.sql) — há um molde para pessoa sozinha e
+outro para casal. Nada no código muda.
+
+Dois detalhes que só aparecem na segunda vez:
+
+- **`couples.nome` é único no banco inteiro.** Com espaços criados à mão
+  isso é só escolher nomes distintos, mas dois "Casa" dão erro de chave
+  duplicada.
+- **`base_region` fica NULL para espaço novo.** É o que faz a pessoa cair
+  na tela de boas-vindas e escolher a própria região, em vez de herdar as
+  46 praias de Rio das Ostras. Só o espaço original carrega o pacote.
 
 ### Não deixar o Supabase pausar
 
