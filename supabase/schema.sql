@@ -489,3 +489,44 @@ alter table public.places
 create unique index if not exists places_source_ref_uniq
   on public.places (couple_id, source_ref)
   where source_ref is not null;
+
+-- ------------------------------------------------------------
+-- 14. Pacote de região embutido
+--
+--     Os 46 lugares de src/data/places.js e a REGIAO_BASE que os
+--     contém sempre valeram para todo mundo, porque só existia um
+--     espaço. Com mais de um, isso deixa de ser verdade: quem mora em
+--     Belo Horizonte não quer abrir o app e encontrar "0 de 46" praias
+--     do litoral fluminense que não consegue apagar.
+--
+--     Esta coluna diz qual pacote embutido o espaço carrega. Hoje só
+--     existe 'rio-das-ostras'. Espaço novo entra com NULL: começa vazio
+--     e importa a própria cidade pela busca de região.
+--
+--     Não é uma tabela de pacotes porque não há o que guardar — o
+--     conteúdo mora no código, versionado. A coluna é só o interruptor.
+--
+--     Por que não migrar os 46 para a tabela `places` e acabar com a
+--     exceção: o id deles é uma string estável ('rdo-praia-centro') e
+--     `visits.place_id` aponta para ela sem FK, de propósito, para a
+--     visita funcionar offline. Em `places` o id é uuid, então a
+--     migração quebraria o vínculo de todas as visitas já registradas.
+-- ------------------------------------------------------------
+
+do $$
+begin
+  -- A condição é o que torna isto seguro de rodar de novo: sem ela, o
+  -- update carimbaria 'rio-das-ostras' nos espaços novos, que são
+  -- justamente os que precisam ficar em NULL.
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public'
+      and table_name   = 'couples'
+      and column_name  = 'base_region'
+  ) then
+    alter table public.couples add column base_region text;
+    -- Quem já existe na primeira vez que isto roda é o casal original,
+    -- dono dos 46 do código.
+    update public.couples set base_region = 'rio-das-ostras';
+  end if;
+end $$;

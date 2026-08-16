@@ -16,6 +16,18 @@ import MapScreen from './components/MapScreen'
 import ProfileScreen from './components/ProfileScreen'
 import RegionSheet from './components/RegionSheet'
 import StatsScreen from './components/StatsScreen'
+import WelcomeScreen from './components/WelcomeScreen'
+
+function CarregandoScreen() {
+  return (
+    <div className="auth-screen">
+      <div className="auth-card">
+        <h1>🗺️ VisitRote</h1>
+        <p className="auth-sub">Carregando…</p>
+      </div>
+    </div>
+  )
+}
 
 function ConfigScreen() {
   return (
@@ -62,10 +74,11 @@ export default function App() {
   const { session, loading, signIn, signOut } = useAuth()
   const { visits, byPlace, sync, pendingCount, addVisit, updateVisit, removeVisit, refresh } =
     useVisits(session)
-  const { couple, coupleId, members, nameOf } = useMembers(session)
+  const { couple, coupleId, members, baseRegion, carregado: membrosProntos, nameOf } =
+    useMembers(session)
   const photos = usePhotos(session, coupleId)
   const wishes = useWishes(session)
-  const regioes = useRegions(session)
+  const regioes = useRegions(session, baseRegion)
   const places = usePlaces(session, regioes)
 
   const [tab, setTab] = useState('mapa')
@@ -118,18 +131,39 @@ export default function App() {
 
   if (!supabaseConfigured) return <ConfigScreen />
 
-  if (loading) {
-    return (
-      <div className="auth-screen">
-        <div className="auth-card">
-          <h1>🗺️ VisitRote</h1>
-          <p className="auth-sub">Carregando…</p>
-        </div>
-      </div>
-    )
-  }
+  if (loading) return <CarregandoScreen />
 
   if (!session) return <Auth onSignIn={signIn} />
+
+  // Esperar as duas respostas antes de decidir entre app e boas-vindas.
+  // Sem isto, quem já tem região veria a tela de primeiro acesso piscar
+  // enquanto a lista não chega — e ela cobre a tela inteira.
+  if (!membrosProntos || !regioes.carregado) return <CarregandoScreen />
+
+  // Espaço sem pacote embutido e sem nada importado: não existe mapa a
+  // mostrar ainda. A folha de região continua sendo a mesma do resto do
+  // app — o primeiro acesso não ganha um fluxo próprio para manter.
+  if (regioes.vazio) {
+    return (
+      <>
+        <WelcomeScreen
+          // Direto da lista, e não pelo `nameOf`: o fallback dele é
+          // "você", que viraria "Boas-vindas, você!".
+          nome={members.find((m) => m.user_id === session.user.id)?.nome ?? null}
+          onEscolherRegiao={() => abrirRegiao(null)}
+          onSignOut={signOut}
+        />
+        {regionSheet && (
+          <RegionSheet
+            regiao={regionSheet.regiao}
+            regioes={regioes}
+            places={places}
+            onClose={() => setRegionSheet(null)}
+          />
+        )}
+      </>
+    )
+  }
 
   return (
     <div className="app">

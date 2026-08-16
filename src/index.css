@@ -143,6 +143,39 @@ body {
   margin-bottom: 10px;
 }
 
+/* ── Primeiro acesso ───────────────────────────────────────── */
+
+/* Um pouco mais larga que a de login: aqui tem texto para ler, e não
+   dois campos para preencher. */
+.welcome-card {
+  max-width: 380px;
+}
+
+.welcome-texto {
+  font-size: 0.88rem;
+  color: #475569;
+  line-height: 1.6;
+  margin-bottom: 12px;
+}
+
+.welcome-depois {
+  font-size: 0.75rem;
+  color: #94a3b8;
+  text-align: center;
+  margin-top: 10px;
+}
+
+/* Sai da conta sem competir com o botão que importa: a saída existe
+   para quem entrou errado, não é o caminho esperado. */
+.auth-card .link-btn {
+  background: none;
+  color: #94a3b8;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 6px;
+  margin-top: 2px;
+}
+
 .setup-hint {
   font-size: 0.82rem;
   color: #475569;

@@ -165,19 +165,52 @@ Três decisões que valem saber:
   texto livre no banco, então criar uma nova mais tarde não vai pedir
   migração — só mexer em `CATEGORIES`.
 
-Os 46 originais seguem em [places.js](src/data/places.js), iguais para
-todo mundo; a tabela `places` é só o que cada casal acrescenta. A
-coleção mesclada sai de [usePlaces.js](src/hooks/usePlaces.js), e é dela
-que mapa, lista, troféus e perfil leem — importar `PLACES` direto daria
-sempre um recorte incompleto.
+Os 46 originais seguem em [places.js](src/data/places.js); a tabela
+`places` é só o que cada espaço acrescenta. A coleção mesclada sai de
+[usePlaces.js](src/hooks/usePlaces.js), e é dela que mapa, lista, troféus
+e perfil leem — importar `PLACES` direto daria sempre um recorte
+incompleto.
 
 ### Regiões
 
 Os 46 do código são a **região de casa** (`REGIAO_BASE` em
-[places.js](src/data/places.js)): existe para todo casal, não se apaga, e
-é onde cai todo lugar com `region_id` nulo. As outras — a viagem para
-Ouro Preto, o fim de semana na serra — ficam na tabela `regions`, uma por
-casal.
+[places.js](src/data/places.js)): não se apaga, e é onde cai todo lugar
+com `region_id` nulo. As outras — a viagem para Ouro Preto, o fim de
+semana na serra — ficam na tabela `regions`, uma por espaço.
+
+### Pacote de região embutido
+
+Os 46 **não valem para todo mundo**. Quem os carrega é o espaço com
+`couples.base_region = 'rio-das-ostras'`; espaço novo entra com `NULL`,
+começa literalmente vazio e escolhe a própria região no primeiro acesso.
+Sem isso, quem mora em Belo Horizonte abriria o app com `0 de 46` praias
+do litoral fluminense que não consegue remover, e os troféus contariam
+lugares onde nunca vai pisar.
+
+Duas ausências significam "comportamento de antes", de propósito: coluna
+que não existe (banco que ainda não rodou a seção 14) e cache do
+navegador gravado antes dela. A alternativa seria o app de quem já usa
+abrir vazio — e na tela de primeiro acesso — enquanto a rede não responde,
+ou para sempre se estiver offline.
+
+A região de casa **não** foi migrada para a tabela `places`, e não é
+descuido: o id dos 46 é uma string estável (`'rdo-praia-centro'`) e
+`visits.place_id` aponta para ela sem FK, para a visita funcionar sem
+sinal. Em `places` o id é uuid, então a migração quebraria o vínculo de
+todas as visitas já registradas — o diário é a parte menos
+reconstituível do app.
+
+### Primeiro acesso
+
+Espaço sem pacote e sem nenhuma região cai em
+[WelcomeScreen.jsx](src/components/WelcomeScreen.jsx), que pede uma coisa
+só: a região onde a pessoa mora. A folha que abre é a mesma
+`RegionSheet` do resto do app — o primeiro acesso não ganhou um fluxo
+próprio para manter em dia.
+
+O app espera as respostas de `members` e `regions` antes de decidir entre
+mapa e boas-vindas. Sem essa espera, quem já tem região veria a tela de
+primeiro acesso piscar por cima do app a cada abertura.
 
 O que a região muda:
 
@@ -340,9 +373,10 @@ numa miniatura abre o visualizador, com navegação e apagar.
   Búzios, Cabo Frio, Arraial do Cabo, São Pedro da Aldeia e Carapebus.
   Coordenadas vindas do OpenStreetMap; itens com `approx: true` foram
   posicionados manualmente e podem ser ajustados.
-- Para **adicionar um ponto para todo mundo**, acrescente um objeto no
-  array `PLACES` (id único, nome, cidade, categoria, lat/lng, descrição)
-  e dê push. Para adicionar só para o seu casal — e do celular, no meio
+- Para **adicionar um ponto ao pacote de Rio das Ostras**, acrescente um
+  objeto no array `PLACES` (id único, nome, cidade, categoria, lat/lng,
+  descrição) e dê push — ele aparece para quem carrega esse pacote, não
+  para todo espaço. Para adicionar só para o seu — e do celular, no meio
   do passeio — use o **+ Novo lugar** no mapa. Para trazer uma cidade
   inteira de uma vez, **＋ Adicionar região** em 💑 Nós.
 - Troféus e recordes são **derivados** das visitas em

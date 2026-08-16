@@ -28,7 +28,7 @@ const nomesDeCidade = (lugares) =>
  */
 export function usePlaces(session, regioes) {
   const userId = session?.user?.id
-  const { ativa, todas: regioesTodas } = regioes
+  const { ativa, todas: regioesTodas, pacote } = regioes
   const [custom, setCustom] = useState(() => readJSON(CACHE_KEY, []))
 
   const pendingRef = useRef(readJSON(PENDING_KEY, []))
@@ -202,7 +202,13 @@ export function usePlaces(session, regioes) {
     [flush, savePending]
   )
 
-  const all = useMemo(() => [...PLACES, ...custom], [custom])
+  // Os 46 do código entram só para quem carrega o pacote embutido. Sem
+  // essa condição, todo espaço novo nasceria com as praias de Rio das
+  // Ostras no mapa e no "de 46" dos troféus.
+  const all = useMemo(
+    () => (pacote ? [...PLACES, ...custom] : custom),
+    [custom, pacote]
+  )
 
   const byId = useMemo(
     () => Object.fromEntries(all.map((p) => [p.id, p])),

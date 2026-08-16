@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { readJSON, writeJSON } from '../lib/storage'
-import { REGIAO_BASE } from '../data/places'
+import { PACOTE_BASE, REGIAO_BASE } from '../data/places'
 
 const CACHE_KEY = 'visitrote:regioes'
 const ATIVA_KEY = 'visitrote:regiao-ativa'
@@ -32,25 +32,33 @@ export const comoAlvo = (r) => ({
 })
 
 /**
- * As regiões do casal, com a REGIAO_BASE sempre na frente. Enquanto só
- * existir ela, o app inteiro se comporta como antes — nenhum seletor
- * aparece, nada muda de lugar.
- *
- * Etapa 8 acrescenta aqui o `save`/`remove`; por ora a tabela só é lida,
- * porque ainda não há tela que crie região.
+ * As regiões do espaço, com a REGIAO_BASE na frente para quem carrega o
+ * pacote embutido. Para quem não carrega (espaço novo), a lista começa
+ * literalmente vazia — e é isso que a tela de boas-vindas atende.
  */
-export function useRegions(session) {
+export function useRegions(session, baseRegion) {
   const userId = session?.user?.id
-  const [lista, setLista] = useState(() => readJSON(CACHE_KEY, []))
-  const [escolhida, setEscolhida] = useState(() =>
-    readJSON(ATIVA_KEY, REGIAO_BASE.id)
+  const pacote = baseRegion === PACOTE_BASE
+  // Dentro dos inicializadores, e não numa const acima: solto no corpo do
+  // hook, o `readJSON` faria um parse de JSON a cada render.
+  const [lista, setLista] = useState(() => readJSON(CACHE_KEY, null) ?? [])
+  const [carregado, setCarregado] = useState(
+    () => readJSON(CACHE_KEY, null) !== null
   )
+  // Sem pacote não existe região de casa para abrir por padrão, então o
+  // valor inicial é nulo e quem resolve é o `ativa` lá embaixo, já com a
+  // lista em mãos.
+  const [escolhida, setEscolhida] = useState(() => readJSON(ATIVA_KEY, null))
 
   const load = useCallback(async () => {
     if (!supabase || !userId) return
-    const { data, error } = await supabase.from('regions').select('*')
-    if (error) return
-    setLista(data)
+    try {
+      const { data, error } = await supabase.from('regions').select('*')
+      if (error) return
+      setLista(data)
+    } finally {
+      setCarregado(true)
+    }
   }, [userId])
 
   useEffect(() => {
@@ -77,25 +85,29 @@ export function useRegions(session) {
 
   const todas = useMemo(
     () => [
-      REGIAO_BASE,
+      ...(pacote ? [REGIAO_BASE] : []),
       ...[...lista].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
     ],
-    [lista]
+    [lista, pacote]
   )
 
   // Qual região está aberta é preferência do aparelho, não dado do
-  // casal: você olhando Ouro Preto no trabalho não pode arrastar o mapa
+  // espaço: você olhando Ouro Preto no trabalho não pode arrastar o mapa
   // de quem está em casa. Por isso mora no localStorage e não no banco.
   const setAtiva = useCallback((id) => {
     setEscolhida(id)
     writeJSON(ATIVA_KEY, id)
   }, [])
 
+  // Sem pacote, o padrão é a primeira região importada — não existe
+  // "casa" para cair de volta.
+  const padrao = pacote ? REGIAO_BASE.id : (todas[0]?.id ?? null)
+
   // A outra pessoa pode ter apagado a região que ficou aberta aqui.
   const ativa =
     escolhida === TODAS || todas.some((r) => r.id === escolhida)
       ? escolhida
-      : REGIAO_BASE.id
+      : padrao
 
   // Sem fila de offline, ao contrário dos lugares e das visitas: criar
   // região exige internet de qualquer jeito (os pontos acabaram de vir
@@ -139,9 +151,9 @@ export function useRegions(session) {
       if (error) throw new Error('Não consegui remover a região.')
 
       setLista((prev) => prev.filter((r) => r.id !== id))
-      if (escolhida === id) setAtiva(REGIAO_BASE.id)
+      if (escolhida === id) setAtiva(padrao)
     },
-    [escolhida, setAtiva]
+    [escolhida, padrao, setAtiva]
   )
 
   // `null` em "todas as regiões" — é o que diz ao mapa para não voar
@@ -151,16 +163,32 @@ export function useRegions(session) {
     [todas, ativa]
   )
 
+  // Onde o mapa abre quando nenhuma região está aberta. Precisa ser
+  // separado de `regiao` justamente porque este não pode ser nulo — e
+  // não pode ser a REGIAO_BASE, senão quem mora em Belo Horizonte e
+  // deixou "todas as regiões" escolhido reabriria o app no litoral
+  // fluminense.
+  const centro = useMemo(
+    () => regiao ?? todas[0] ?? REGIAO_BASE,
+    [regiao, todas]
+  )
+
   return useMemo(
     () => ({
       todas,
       ativa,
       regiao,
+      centro,
       setAtiva,
       save,
       remove,
+      pacote,
+      carregado,
+      // Espaço sem pacote e sem nada importado: não há mapa para mostrar
+      // ainda, e é a tela de boas-vindas que entra no lugar do app.
+      vazio: todas.length === 0,
       varias: todas.length > 1,
     }),
-    [todas, ativa, regiao, setAtiva, save, remove]
+    [todas, ativa, regiao, centro, setAtiva, save, remove, pacote, carregado]
   )
 }

@@ -8,7 +8,7 @@ import {
   useMap,
   useMapEvents,
 } from 'react-leaflet'
-import { CATEGORIES, REGIAO_BASE } from '../data/places'
+import { CATEGORIES } from '../data/places'
 import { TODAS } from '../hooks/useRegions'
 import { useGeolocation } from '../hooks/useGeolocation'
 import PlaceForm from './PlaceForm'
@@ -150,11 +150,8 @@ export default function MapScreen({
   return (
     <>
       <MapContainer
-        center={[
-          (regioes.regiao ?? REGIAO_BASE).lat,
-          (regioes.regiao ?? REGIAO_BASE).lng,
-        ]}
-        zoom={(regioes.regiao ?? REGIAO_BASE).zoom}
+        center={[regioes.centro.lat, regioes.centro.lng]}
+        zoom={regioes.centro.zoom}
         zoomControl={false}
         className="map"
       >

@@ -2,9 +2,17 @@
 // Coordenadas vindas do OpenStreetMap (Overpass API); os itens com
 // `approx: true` foram posicionados manualmente e podem ser ajustados.
 
-// A região que vem no código, igual para todo mundo e impossível de
-// apagar. As outras vivem na tabela `regions`, uma por casal — e é por
-// isso que lugar sem `region_id` é lugar daqui.
+// A região que vem no código e não se apaga. As outras vivem na tabela
+// `regions`, uma por espaço — e é por isso que lugar sem `region_id` é
+// lugar daqui.
+//
+// Ela não vale mais para todo mundo: quem carrega este pacote é quem tem
+// `couples.base_region = 'rio-das-ostras'`. Espaço novo entra sem pacote
+// nenhum, começa vazio e importa a própria cidade — senão quem mora
+// longe daqui abriria o app com 46 praias que nunca vai visitar e não
+// consegue remover.
+export const PACOTE_BASE = 'rio-das-ostras'
+
 export const REGIAO_BASE = {
   id: 'base',
   nome: 'Rio das Ostras e região',
@@ -13,6 +21,8 @@ export const REGIAO_BASE = {
   zoom: 10,
 }
 
+// Lugar importado sempre traz `region_id`; o `??` só responde por quem
+// veio do pacote embutido, que é a única origem sem coluna no banco.
 export const regiaoDe = (place) => place?.region_id ?? REGIAO_BASE.id
 
 // 'Macaé (Sana)' e 'Macaé (Glicério)' contam como Macaé nos filtros e
