@@ -60,6 +60,14 @@ export default function RegionSheet({
       ? comStatus
       : comStatus.filter((c) => c.category === filtro)
 
+  // O "marcar todos" age no que está à vista, e não nos 120: com o filtro
+  // em Praia, marcar as praias é o gesto que se quer — marcar tudo às
+  // cegas é justamente o que esta tela existe para evitar. Lugar que já
+  // está no mapa fica de fora, o mesmo que o checkbox desligado já diz.
+  const selecionaveis = lista.filter((c) => !c.jaTem)
+  const todosMarcados =
+    selecionaveis.length > 0 && selecionaveis.every((c) => marcados.has(c.ref))
+
   const carregarPontos = useCallback(
     async (regiao) => {
       setOcupado('pontos')
@@ -123,6 +131,20 @@ export default function RegionSheet({
       const proximo = new Set(prev)
       if (proximo.has(ref)) proximo.delete(ref)
       else proximo.add(ref)
+      return proximo
+    })
+  }
+
+  function alternarTodos() {
+    setMarcados((prev) => {
+      const proximo = new Set(prev)
+      // Mexe só no que está filtrado: o que foi marcado em outra
+      // categoria segue marcado, senão trocar de filtro apagaria escolha
+      // já feita — e o rodapé conta o total das duas.
+      for (const c of selecionaveis) {
+        if (todosMarcados) proximo.delete(c.ref)
+        else proximo.add(c.ref)
+      }
       return proximo
     })
   }
@@ -285,12 +307,59 @@ export default function RegionSheet({
 
   return (
     <div className="region-sheet">
-      <div className="sheet-grip" />
-      <div className="region-head">
-        <h3>{alvo?.nome}</h3>
-        <button className="sheet-x" onClick={onClose}>
-          ✕
-        </button>
+      {/* Grudado no topo porque a folha inteira rola: numa cidade com 120
+          achados, o filtro de categoria saía da tela no primeiro deslize e
+          só voltava rolando tudo de volta — existia sem servir para nada.
+          O ✕ vem junto, senão fechar exigiria a mesma volta. */}
+      <div className="cand-topo">
+        <div className="sheet-grip" />
+        <div className="region-head">
+          <h3>{alvo?.nome}</h3>
+          <button className="sheet-x" onClick={onClose}>
+            ✕
+          </button>
+        </div>
+
+        {candidatos.length > 0 && (
+          <>
+            <div className="chips">
+              <button
+                className={filtro === 'todos' ? 'chip active' : 'chip'}
+                onClick={() => setFiltro('todos')}
+              >
+                Todos
+              </button>
+              {categorias.map((key) => {
+                const cat = categoria(key)
+                return (
+                  <button
+                    key={key}
+                    className={filtro === key ? 'chip active' : 'chip'}
+                    onClick={() => setFiltro(key)}
+                  >
+                    {cat.emoji} {cat.label}
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="cand-acoes">
+              <span className="hint">
+                {filtro !== 'todos'
+                  ? `${lista.length} de ${candidatos.length}`
+                  : total > candidatos.length
+                    ? `${total} achados · mostrando os ${candidatos.length} mais conhecidos`
+                    : plural(candidatos.length, 'achado', 'achados')}
+              </span>
+              <button
+                onClick={alternarTodos}
+                disabled={selecionaveis.length === 0}
+              >
+                {todosMarcados ? 'Desmarcar todos' : 'Marcar todos'}
+              </button>
+            </div>
+          </>
+        )}
       </div>
 
       {ocupado === 'pontos' && (
@@ -323,33 +392,6 @@ export default function RegionSheet({
 
       {candidatos.length > 0 && (
         <>
-          <p className="hint">
-            {total > candidatos.length
-              ? `${total} achados · mostrando os ${candidatos.length} mais conhecidos`
-              : plural(candidatos.length, 'achado', 'achados')}
-          </p>
-
-          <div className="chips">
-            <button
-              className={filtro === 'todos' ? 'chip active' : 'chip'}
-              onClick={() => setFiltro('todos')}
-            >
-              Todos
-            </button>
-            {categorias.map((key) => {
-              const cat = categoria(key)
-              return (
-                <button
-                  key={key}
-                  className={filtro === key ? 'chip active' : 'chip'}
-                  onClick={() => setFiltro(key)}
-                >
-                  {cat.emoji} {cat.label}
-                </button>
-              )
-            })}
-          </div>
-
           <ul className="cand-list">
             {lista.map((c) => {
               const cat = categoria(c.category)

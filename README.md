@@ -337,6 +337,15 @@ um quinto. Os não escolhidos **ficam guardados** na região
 (`regions.candidatos`), para "o que mais tem por aqui?" funcionar no meio
 da viagem sem internet.
 
+O filtro por categoria e o **marcar/desmarcar todos** ficam grudados no
+topo, junto com o ✕. A folha inteira rola, então antes eles saíam da tela
+no primeiro deslize: numa cidade com 120 achados o filtro existia sem dar
+para alcançar. O "marcar todos" age **no que está filtrado**, e é a
+combinação com o filtro que rende — filtra Praia, marca as três, troca
+para Histórico, marca as quatro. Trocar de filtro não desmarca o que já
+foi escolhido em outra categoria, e o rodapé soma as duas. Marcar tudo às
+cegas é justamente o que esta tela existe para evitar.
+
 O que entra vira lugar do casal como qualquer outro: editável pelo
 **✏️ Corrigir**, apagável, e contando nas conquistas da região.
 
