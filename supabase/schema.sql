@@ -386,3 +386,106 @@ begin
 exception
   when duplicate_object then null;
 end $$;
+
+-- ------------------------------------------------------------
+-- 12. Regiões
+--     A região de casa (os 46 do código) NÃO mora aqui: ela é a
+--     REGIAO_BASE de src/data/places.js, existe para todo casal e não
+--     pode ser apagada. Esta tabela guarda só as regiões que o casal
+--     acrescenta — a viagem para Ouro Preto, o fim de semana na serra.
+--
+--     `places.region_id` nulo significa "região de casa", e é o que faz
+--     os lugares já cadastrados continuarem exatamente onde estavam sem
+--     precisar de backfill.
+--
+--     O progresso ("12 de 46 · 26%") passa a ser contado por região.
+--     Sem isso, importar uma cidade nova diluiria a conta de todo mundo.
+-- ------------------------------------------------------------
+
+create table if not exists public.regions (
+  id          uuid primary key default gen_random_uuid(),
+  couple_id   uuid not null default public.my_couple_id()
+                references public.couples (id) on delete cascade,
+  nome        text not null,
+  lat         double precision not null,
+  lng         double precision not null,
+  zoom        smallint not null default 12,
+  created_by  uuid not null references auth.users (id) on delete cascade,
+  created_at  timestamptz not null default now(),
+  unique (couple_id, nome)
+);
+
+create index if not exists regions_couple_id_idx on public.regions (couple_id);
+
+alter table public.regions enable row level security;
+
+drop policy if exists "casal le regioes"    on public.regions;
+drop policy if exists "casal cria regioes"  on public.regions;
+drop policy if exists "casal edita regioes" on public.regions;
+drop policy if exists "casal apaga regioes" on public.regions;
+
+create policy "casal le regioes" on public.regions
+  for select using (couple_id = public.my_couple_id());
+
+create policy "casal cria regioes" on public.regions
+  for insert with check (
+    couple_id = public.my_couple_id() and created_by = auth.uid()
+  );
+
+create policy "casal edita regioes" on public.regions
+  for update using (couple_id = public.my_couple_id())
+          with check (couple_id = public.my_couple_id());
+
+create policy "casal apaga regioes" on public.regions
+  for delete using (couple_id = public.my_couple_id());
+
+-- Apagar a região leva junto os lugares dela. Quem barra o tiro no pé é
+-- o app, com a mesma regra que o PlaceForm já usa: lugar com visita
+-- registrada não se apaga.
+alter table public.places
+  add column if not exists region_id uuid references public.regions (id) on delete cascade;
+
+create index if not exists places_region_id_idx on public.places (region_id);
+
+do $$
+begin
+  alter publication supabase_realtime add table public.regions;
+exception
+  when duplicate_object then null;
+end $$;
+
+-- ------------------------------------------------------------
+-- 13. Importação de região (OpenStreetMap + Wikipédia)
+--
+--     A região importada guarda a moldura (bbox) porque duas coisas
+--     precisam dela depois: repetir a busca de pontos e baixar os tiles
+--     do mapa para a viagem funcionar sem sinal.
+--
+--     `candidatos` é a lista crua devolvida pela busca, inclusive o que
+--     o casal NÃO escolheu. Sem isso, "o que mais tem por aqui?" no meio
+--     da viagem exigiria internet para refazer a consulta inteira.
+--
+--     Em `places`, `source_ref` é a identidade do ponto lá na fonte
+--     ('node/123456'). O índice único é o que faz reimportar a mesma
+--     região não duplicar nada — e é parcial porque lugar cadastrado à
+--     mão não tem fonte nenhuma.
+-- ------------------------------------------------------------
+
+alter table public.regions
+  add column if not exists min_lat       double precision,
+  add column if not exists min_lng       double precision,
+  add column if not exists max_lat       double precision,
+  add column if not exists max_lng       double precision,
+  -- O contorno do município no Overpass (area(3600…)). Sem guardar, o
+  -- "buscar mais" depois cairia no retângulo, que é impreciso e pesado.
+  add column if not exists area_osm      bigint,
+  add column if not exists candidatos    jsonb,
+  add column if not exists importado_em  timestamptz;
+
+alter table public.places
+  add column if not exists source     text,
+  add column if not exists source_ref text;
+
+create unique index if not exists places_source_ref_uniq
+  on public.places (couple_id, source_ref)
+  where source_ref is not null;

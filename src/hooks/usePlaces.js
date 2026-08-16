@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { readJSON, writeJSON } from '../lib/storage'
-import { PLACES, baseCity } from '../data/places'
+import { PLACES, REGIAO_BASE, baseCity, regiaoDe } from '../data/places'
+import { TODAS } from './useRegions'
 
 const CACHE_KEY = 'visitrote:lugares'
 const PENDING_KEY = 'visitrote:lugares-pendentes'
@@ -10,14 +11,24 @@ const PENDING_KEY = 'visitrote:lugares-pendentes'
 // campo que libera editar e apagar — nos originais não mexemos.
 const ehNosso = (place) => place?.origem === 'nosso'
 
+const nomesDeCidade = (lugares) =>
+  [...new Set(lugares.map((p) => baseCity(p.city)))].sort((a, b) =>
+    a.localeCompare(b, 'pt-BR')
+  )
+
 /**
  * A coleção de lugares que o app inteiro enxerga: os 46 versionados em
  * código mais os que o casal cadastrou. Quem consome (mapa, lista,
  * troféus, perfil) lê daqui em vez de importar PLACES direto — senão o
  * "de 46" nunca deixaria de ser fixo.
+ *
+ * `all` é sempre tudo (o diário precisa achar o lugar de qualquer visita,
+ * de qualquer região); `daRegiao` é o recorte da região aberta, e é ele
+ * que alimenta mapa, lista e troféus.
  */
-export function usePlaces(session) {
+export function usePlaces(session, regioes) {
   const userId = session?.user?.id
+  const { ativa, todas: regioesTodas } = regioes
   const [custom, setCustom] = useState(() => readJSON(CACHE_KEY, []))
 
   const pendingRef = useRef(readJSON(PENDING_KEY, []))
@@ -63,6 +74,7 @@ export function usePlaces(session) {
   }, [custom])
 
   // O lugar que um cadastra aparece na hora no celular do outro.
+  const recarga = useRef(null)
   useEffect(() => {
     if (!supabase || !userId) return
     const canal = supabase
@@ -70,10 +82,18 @@ export function usePlaces(session) {
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'places' },
-        () => load()
+        () => {
+          // Importar uma região manda 23 lugares de uma vez, e o realtime
+          // avisa um por um. Sem a espera seriam 23 recargas seguidas.
+          clearTimeout(recarga.current)
+          recarga.current = setTimeout(load, 400)
+        }
       )
       .subscribe()
-    return () => supabase.removeChannel(canal)
+    return () => {
+      clearTimeout(recarga.current)
+      supabase.removeChannel(canal)
+    }
   }, [userId, load])
 
   useEffect(() => {
@@ -85,6 +105,13 @@ export function usePlaces(session) {
 
   const save = useCallback(
     async (dados) => {
+      // Cadastrar com uma região aberta guarda o lugar nela. Em "todas as
+      // regiões" não dá para adivinhar qual é, então fica sem — que é o
+      // mesmo que dizer "região de casa".
+      const regiao =
+        dados.region_id ??
+        (ativa === TODAS || ativa === REGIAO_BASE.id ? null : ativa)
+
       // O id sai do cliente para a visita conseguir apontar para o
       // lugar mesmo antes de ele chegar ao banco.
       const row = {
@@ -96,6 +123,12 @@ export function usePlaces(session) {
         lng: dados.lng,
         description: dados.description?.trim() || null,
         created_by: userId,
+        // Só mandamos a coluna quando ela tem o que dizer. Duas razões:
+        // o app continua salvando em banco que ainda não rodou a parte
+        // nova do schema.sql, e corrigir um lugar de Ouro Preto estando
+        // em "todas as regiões" não o arrasta para a região de casa (o
+        // upsert só mexe nas colunas que chegam).
+        ...(regiao ? { region_id: regiao } : {}),
       }
 
       setCustom((prev) => {
@@ -112,7 +145,47 @@ export function usePlaces(session) {
       await flush()
       return row.id
     },
-    [flush, savePending, userId]
+    [ativa, flush, savePending, userId]
+  )
+
+  // A importação de uma região chega em bloco: um insert só, sem passar
+  // pela fila de offline (os dados acabaram de vir da rede, então não há
+  // cenário de "salvar agora e subir depois").
+  const importar = useCallback(
+    async (escolhidos, regionId) => {
+      if (!supabase) throw new Error('Sem conexão com o servidor.')
+
+      const linhas = escolhidos.map((c) => ({
+        id: crypto.randomUUID(),
+        name: c.name,
+        city: c.city,
+        category: c.category,
+        lat: c.lat,
+        lng: c.lng,
+        description: c.description ?? null,
+        source: 'osm',
+        source_ref: c.ref,
+        region_id: regionId,
+        created_by: userId,
+      }))
+
+      setCustom((prev) => [
+        ...prev,
+        ...linhas.map((l) => ({ ...l, origem: 'nosso' })),
+      ])
+
+      const { error } = await supabase.from('places').insert(linhas)
+      if (error) {
+        // Desfaz o otimismo: senão o mapa passaria a mostrar lugar que
+        // não existe em banco nenhum.
+        const ids = new Set(linhas.map((l) => l.id))
+        setCustom((prev) => prev.filter((p) => !ids.has(p.id)))
+        throw new Error('Não consegui salvar os lugares importados.')
+      }
+
+      return linhas.length
+    },
+    [userId]
   )
 
   const remove = useCallback(
@@ -136,24 +209,44 @@ export function usePlaces(session) {
     [all]
   )
 
-  const cities = useMemo(
+  const daRegiao = useMemo(
     () =>
-      [...new Set(all.map((p) => baseCity(p.city)))].sort((a, b) =>
-        a.localeCompare(b, 'pt-BR')
-      ),
-    [all]
+      ativa === TODAS ? all : all.filter((p) => regiaoDe(p) === ativa),
+    [all, ativa]
+  )
+
+  const cities = useMemo(() => nomesDeCidade(daRegiao), [daRegiao])
+
+  // Só serve ao filtro do Explorar quando está em "todas as regiões":
+  // uma lista chapada de 30 cidades de regiões diferentes não se navega.
+  const cityGroups = useMemo(
+    () =>
+      regioesTodas
+        .map((r) => ({
+          id: r.id,
+          nome: r.nome,
+          cities: nomesDeCidade(all.filter((p) => regiaoDe(p) === r.id)),
+        }))
+        .filter((g) => g.cities.length > 0),
+    [all, regioesTodas]
   )
 
   return useMemo(
     () => ({
       all,
       byId,
+      daRegiao,
       cities,
-      counts: { mapa: PLACES.length, nossos: custom.length },
+      cityGroups,
+      counts: {
+        mapa: daRegiao.filter((p) => !ehNosso(p)).length,
+        nossos: daRegiao.filter(ehNosso).length,
+      },
       ehNosso,
       save,
       remove,
+      importar,
     }),
-    [all, byId, cities, custom.length, save, remove]
+    [all, byId, daRegiao, cities, cityGroups, save, remove, importar]
   )
 }

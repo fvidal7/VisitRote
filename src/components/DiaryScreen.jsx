@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CATEGORIES } from '../data/places'
+import { categoria } from '../data/places'
 import { formatLongDate, formatMonth, monthKey, plural } from '../lib/format'
 import { placeOfVisit } from '../lib/stats'
 import PhotoStrip from './PhotoStrip'
@@ -60,7 +60,7 @@ export default function DiaryScreen({
           <ul className="timeline">
             {doMes.map((v) => {
               const place = placeOfVisit(v, places.byId)
-              const cat = CATEGORIES[place.category]
+              const cat = categoria(place.category)
               const autor = nameOf?.(v.created_by)
               return (
                 <li key={v.id}>

@@ -44,17 +44,27 @@ function Bar({ label, done, total, pct, color }) {
   )
 }
 
-export default function StatsScreen({ visits, byPlace, places }) {
-  const s = useMemo(
-    () => buildStats(visits, byPlace, places.all),
-    [visits, byPlace, places.all]
-  )
+export default function StatsScreen({ visits, byPlace, places, regioes }) {
+  // Os troféus seguem a região aberta no mapa. Sem isso, uma região nova
+  // diluiria o progresso de todas as outras e a 👑 Rota completa viraria
+  // um alvo que só se afasta.
+  const s = useMemo(() => {
+    const daRegiao = new Set(places.daRegiao.map((p) => p.id))
+    return buildStats(
+      visits.filter((v) => daRegiao.has(v.place_id)),
+      byPlace,
+      places.daRegiao
+    )
+  }, [visits, byPlace, places.daRegiao])
   const { records } = s
 
   return (
     <div className="pane">
       <div className="pane-head">
         <h2>🏆 Troféus</h2>
+        {regioes.varias && (
+          <span className="pane-scope">{regioes.regiao?.nome ?? 'Todas as regiões'}</span>
+        )}
       </div>
 
       <div className="card ring-card">
@@ -65,7 +75,7 @@ export default function StatsScreen({ visits, byPlace, places }) {
             <span>/{s.total}</span>
           </p>
           <p className="muted">lugares visitados</p>
-          {places.counts.nossos > 0 && (
+          {places.counts.mapa > 0 && places.counts.nossos > 0 && (
             <p className="muted small">
               {places.counts.mapa} do mapa + {places.counts.nossos}{' '}
               {places.counts.nossos === 1 ? 'nosso' : 'nossos'}

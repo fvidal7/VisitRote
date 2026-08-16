@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useInstallPrompt } from '../hooks/useInstallPrompt'
 import { formatDate, plural } from '../lib/format'
 import { placeOfVisit } from '../lib/stats'
+import RegionsCard from './RegionsCard'
 
 const SYNC_TEXT = {
   carregando: 'Sincronizando…',
@@ -45,6 +46,7 @@ export default function ProfileScreen({
   members,
   visits,
   places,
+  regioes,
   byPlace,
   photoCount = 0,
   wishCount = 0,
@@ -53,6 +55,7 @@ export default function ProfileScreen({
   nameOf,
   onRefresh,
   onSignOut,
+  onAbrirRegiao,
 }) {
   const { available, install } = useInstallPrompt()
   const [atualizando, setAtualizando] = useState(false)
@@ -107,6 +110,13 @@ export default function ProfileScreen({
         )}
         <p className="muted small">Conectado como {session?.user?.email}</p>
       </section>
+
+      <RegionsCard
+        regioes={regioes}
+        places={places}
+        byPlace={byPlace}
+        onAbrir={onAbrirRegiao}
+      />
 
       <section className="card">
         <h3>Sincronização</h3>

@@ -2,8 +2,18 @@
 // Coordenadas vindas do OpenStreetMap (Overpass API); os itens com
 // `approx: true` foram posicionados manualmente e podem ser ajustados.
 
-export const MAP_CENTER = [-22.72, -41.97]
-export const MAP_ZOOM = 10
+// A região que vem no código, igual para todo mundo e impossível de
+// apagar. As outras vivem na tabela `regions`, uma por casal — e é por
+// isso que lugar sem `region_id` é lugar daqui.
+export const REGIAO_BASE = {
+  id: 'base',
+  nome: 'Rio das Ostras e região',
+  lat: -22.72,
+  lng: -41.97,
+  zoom: 10,
+}
+
+export const regiaoDe = (place) => place?.region_id ?? REGIAO_BASE.id
 
 // 'Macaé (Sana)' e 'Macaé (Glicério)' contam como Macaé nos filtros e
 // nas estatísticas — o parêntese é só para localizar o distrito.
@@ -18,6 +28,15 @@ export const CATEGORIES = {
   trilha: { label: 'Trilha', emoji: '🥾', color: '#f59e0b' },
   historico: { label: 'Histórico', emoji: '🏛️', color: '#f43f5e' },
   passeio: { label: 'Passeio', emoji: '📸', color: '#6366f1' },
+}
+
+const CATEGORIA_PADRAO = { label: 'Outro', emoji: '📍', color: '#64748b' }
+
+// `places.category` é texto livre no banco, então um lugar pode chegar
+// com categoria que o app ainda não conhece. Ler CATEGORIES direto
+// devolveria undefined e o `cat.color` derrubaria a tela inteira.
+export function categoria(key) {
+  return CATEGORIES[key] ?? CATEGORIA_PADRAO
 }
 
 export const PLACES = [
@@ -477,6 +496,7 @@ export const PLACES = [
   },
 ]
 
-// Os índices derivados (byId, cities) vivem em src/hooks/usePlaces.js,
-// porque precisam misturar esta lista com os lugares que o casal
-// cadastrou — daqui sairia sempre um recorte incompleto.
+// Os índices derivados (byId, cities, o recorte por região) vivem em
+// src/hooks/usePlaces.js, porque precisam misturar esta lista com os
+// lugares que o casal cadastrou — daqui sairia sempre um recorte
+// incompleto.

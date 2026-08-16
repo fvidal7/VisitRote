@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CATEGORIES, baseCity } from '../data/places'
+import { CATEGORIES, baseCity, categoria } from '../data/places'
 import { useGeolocation } from '../hooks/useGeolocation'
+import { TODAS } from '../hooks/useRegions'
 import {
   directionsUrl,
   distanceKm,
@@ -26,6 +27,8 @@ const norm = (s) =>
 
 export default function ListScreen({
   places,
+  regioes,
+  onNovaRegiao,
   byPlace,
   nameOf,
   photos,
@@ -50,9 +53,15 @@ export default function ListScreen({
     if (order === 'perto' && !position && geoStatus === 'parado') request()
   }, [order, position, geoStatus, request])
 
+  // Cidade escolhida numa região não existe na outra; sem isso a lista
+  // fica vazia depois de trocar de região.
+  useEffect(() => {
+    setCity('todas')
+  }, [regioes.ativa])
+
   const lista = useMemo(() => {
     const q = norm(query.trim())
-    const out = places.all.filter((p) => {
+    const out = places.daRegiao.filter((p) => {
       if (category !== 'todos' && p.category !== category) return false
       if (city !== 'todas' && baseCity(p.city) !== city) return false
       const visitado = (byPlace[p.id]?.length ?? 0) > 0
@@ -76,7 +85,7 @@ export default function ListScreen({
       )
     }
     return out.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
-  }, [query, category, city, status, order, position, byPlace, wishes, places.all])
+  }, [query, category, city, status, order, position, byPlace, wishes, places.daRegiao])
 
   // Ordem de preferência: o que vocês já quiseram ir > o que ainda
   // falta > qualquer um. Assim o sorteio puxa da lista de desejos
@@ -144,13 +153,41 @@ export default function ListScreen({
       </div>
 
       <div className="selects">
+        {regioes.varias && (
+          <select
+            value={regioes.ativa}
+            onChange={(e) =>
+              e.target.value === 'nova'
+                ? onNovaRegiao()
+                : regioes.setAtiva(e.target.value)
+            }
+          >
+            <option value={TODAS}>Todas as regiões</option>
+            {regioes.todas.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.nome}
+              </option>
+            ))}
+            <option value="nova">＋ Nova região…</option>
+          </select>
+        )}
         <select value={city} onChange={(e) => setCity(e.target.value)}>
           <option value="todas">Todas as cidades</option>
-          {places.cities.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
+          {regioes.ativa === TODAS
+            ? places.cityGroups.map((g) => (
+                <optgroup key={g.id} label={g.nome}>
+                  {g.cities.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </optgroup>
+              ))
+            : places.cities.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
         </select>
         <select value={order} onChange={(e) => setOrder(e.target.value)}>
           <option value="nome">Ordem alfabética</option>
@@ -174,7 +211,7 @@ export default function ListScreen({
 
       <ul className="place-list">
         {lista.map((place) => {
-          const cat = CATEGORIES[place.category]
+          const cat = categoria(place.category)
           const visits = byPlace[place.id] ?? []
           const open = aberto === place.id
           const desejado = visits.length === 0 && wishes.has(place.id)

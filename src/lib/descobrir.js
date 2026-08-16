@@ -1,0 +1,449 @@
+// Descoberta dos pontos de uma região, sem back-end nenhum: o navegador
+// fala direto com três serviços públicos e gratuitos.
+//
+//   Nominatim  → "Ouro Preto" vira centro e moldura (bbox)
+//   Overpass   → os pontos catalogados dentro da moldura
+//   Wikipédia  → a descrição e o sinal de "isso aqui é conhecido"
+//
+// A Wikipédia não é enfeite: numa cidade que vocês não conhecem, uma
+// lista de 80 nomes não ajuda a decidir nada — quem decide é a descrição.
+//
+// Nominatim e Overpass pedem uso comedido, e o desenho respeita isso: a
+// busca só dispara no envio do formulário (autocomplete a cada tecla é
+// proibido pela política do Nominatim) e cada região é consultada uma
+// vez, com o resultado guardado no banco junto dela.
+
+import { distanceKm } from './format'
+
+const NOMINATIM = 'https://nominatim.openstreetmap.org/search'
+const OVERPASS = 'https://overpass-api.de/api/interpreter'
+const WIKIPEDIA = 'https://pt.wikipedia.org/w/api.php'
+const WIKIDATA = 'https://www.wikidata.org/w/api.php'
+
+// Acima disso o Overpass demora demais e a lista perde a graça — é um
+// estado inteiro, não uma viagem. A UI usa isso para explicar em vez de
+// deixar a busca estourar.
+export const AREA_MAXIMA_KM2 = 6000
+
+// Uma cidade grande devolve centenas de pontos; passando disso a tela
+// vira rolagem infinita. Cortamos pelos mais conhecidos.
+const TETO_CANDIDATOS = 120
+
+const norm = (s) =>
+  String(s ?? '')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .replace(/\(.*?\)/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim()
+
+const LIGACOES = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'a', 'o', 'as', 'os', 'em', 'no', 'na'])
+
+const palavras = (s) =>
+  new Set(norm(s).split(' ').filter((t) => t.length > 1 && !LIGACOES.has(t)))
+
+// Comparar por substring não serve: "Igreja São Francisco de Assis" (OSM)
+// e "Igreja de São Francisco de Assis (Mariana)" (Wikipédia) são o mesmo
+// lugar e nenhuma contém a outra. Comparando as palavras que importam,
+// são idênticas.
+function parecido(a, b) {
+  const pa = palavras(a)
+  const pb = palavras(b)
+  if (pa.size === 0 || pb.size === 0) return false
+  let comuns = 0
+  for (const t of pa) if (pb.has(t)) comuns++
+  return comuns / Math.min(pa.size, pb.size) >= 0.7
+}
+
+async function pedir(url, opcoes) {
+  let res
+  try {
+    res = await fetch(url, opcoes)
+  } catch {
+    throw new Error('Sem conexão para buscar agora.')
+  }
+  if (!res.ok) throw new Error('O serviço de busca não respondeu. Tente de novo em um minuto.')
+  return res.json()
+}
+
+// ── 1. Que região é essa? ───────────────────────────────────────────
+
+export async function buscarRegioes(termo) {
+  const url = `${NOMINATIM}?${new URLSearchParams({
+    q: termo,
+    format: 'jsonv2',
+    limit: '6',
+    addressdetails: '1',
+    'accept-language': 'pt-BR',
+  })}`
+
+  const data = await pedir(url)
+
+  const achados = data
+    .filter((r) => r.boundingbox)
+    .map((r) => {
+      const [minLat, maxLat, minLng, maxLng] = r.boundingbox.map(Number)
+      const nome =
+        r.name || String(r.display_name).split(',')[0].trim()
+      const endereco = r.address ?? {}
+      const largura = distanceKm(
+        { lat: minLat, lng: minLng },
+        { lat: minLat, lng: maxLng }
+      )
+      const altura = distanceKm(
+        { lat: minLat, lng: minLng },
+        { lat: maxLat, lng: minLng }
+      )
+      return {
+        nome,
+        detalhe: [endereco.state, endereco.country].filter(Boolean).join(', '),
+        lat: Number(r.lat),
+        lng: Number(r.lon),
+        minLat,
+        maxLat,
+        minLng,
+        maxLng,
+        area: Math.round(largura * altura),
+        fonte: `osm:${r.osm_type}/${r.osm_id}`,
+        // O contorno de verdade do município, quando existe. Sem ele a
+        // busca usaria só o retângulo, que em Ouro Preto invade Mariana.
+        areaOsm: r.osm_type === 'relation' ? 3600000000 + Number(r.osm_id) : null,
+      }
+    })
+
+  // O Nominatim costuma devolver a mesma cidade duas vezes (o ponto e o
+  // contorno). Duas linhas idênticas na tela só confundem — e entre as
+  // duas queremos a que tem contorno, que dá a busca precisa.
+  const unicos = new Map()
+  for (const a of achados) {
+    const chave = `${norm(a.nome)}|${norm(a.detalhe)}`
+    const atual = unicos.get(chave)
+    if (!atual || (!atual.areaOsm && a.areaOsm)) unicos.set(chave, a)
+  }
+  return [...unicos.values()]
+}
+
+// Zoom que faz a moldura caber na tela — o mapa abre já mostrando a
+// região inteira em vez de um quarteirão dela.
+export function zoomDaRegiao({ minLat, maxLat, minLng, maxLng }) {
+  const graus = Math.max(maxLat - minLat, (maxLng - minLng) * 0.7)
+  if (graus > 1.2) return 8
+  if (graus > 0.6) return 9
+  if (graus > 0.3) return 10
+  if (graus > 0.15) return 11
+  if (graus > 0.07) return 12
+  return 13
+}
+
+// ── 2. O que tem catalogado lá ──────────────────────────────────────
+
+const FILTROS = [
+  '["tourism"~"^(attraction|viewpoint|artwork|museum|gallery|theme_park|zoo|aquarium)$"]',
+  '["natural"~"^(beach|waterfall|peak|cave_entrance|hot_spring)$"]',
+  '["historic"]',
+  '["leisure"~"^(park|nature_reserve|garden)$"]',
+  '["waterway"="waterfall"]',
+]
+
+// As 6 categorias do app cobrem bem litoral e serra. O que não casa cai
+// em 'passeio' de propósito: categoria errada dá para corrigir depois no
+// ✏️ Corrigir, ponto que não aparece some para sempre.
+const IGREJAS = new Set(['church', 'chapel', 'cathedral', 'monastery'])
+
+function categoriaDeTags(t) {
+  if (t.natural === 'beach') return 'praia'
+  if (t.waterway === 'waterfall' || t.natural === 'waterfall') return 'cachoeira'
+  if (t.natural === 'water' || t.natural === 'hot_spring') return 'lagoa'
+  if (
+    t.natural === 'peak' ||
+    t.natural === 'cave_entrance' ||
+    t.leisure === 'nature_reserve'
+  )
+    return 'trilha'
+  if (
+    t.historic ||
+    t.tourism === 'museum' ||
+    t.tourism === 'gallery' ||
+    // Numa cidade histórica quase todo cartão-postal é igreja, e a
+    // maioria não carrega tag `historic` nenhuma.
+    t.amenity === 'place_of_worship' ||
+    IGREJAS.has(t.building)
+  )
+    return 'historico'
+  return 'passeio'
+}
+
+// Duas formas de delimitar. O contorno do município é muito melhor — o
+// retângulo em volta de Ouro Preto pega meia Mariana junto —, mas nem
+// todo resultado do Nominatim tem relação com área no Overpass, então o
+// retângulo fica de reserva.
+function consultaOverpass(regiao, usarArea) {
+  const dentro = usarArea
+    ? '(area.regiao)'
+    : `(${regiao.minLat},${regiao.minLng},${regiao.maxLat},${regiao.maxLng})`
+
+  // Exigir `name` é o filtro mais barato contra ruído: ponto sem nome
+  // não vira sugestão de passeio para ninguém.
+  const partes = FILTROS.flatMap((f) => [
+    `node${f}["name"]${dentro};`,
+    `way${f}["name"]${dentro};`,
+  ]).join('')
+
+  const area = usarArea ? `area(${regiao.areaOsm})->.regiao;` : ''
+  // 90s porque um município histórico inteiro leva mesmo perto de um
+  // minuto; abaixo disso o Overpass corta a busca no melhor momento.
+  return `[out:json][timeout:90];${area}(${partes});out body center 600;`
+}
+
+// ── 3. A Wikipédia, que dá descrição e relevância ───────────────────
+
+async function geoartigos(regiao) {
+  const raio = Math.min(
+    10000,
+    Math.round(
+      (distanceKm(
+        { lat: regiao.minLat, lng: regiao.minLng },
+        { lat: regiao.maxLat, lng: regiao.maxLng }
+      ) /
+        2) *
+        1000
+    ) || 5000
+  )
+
+  const url = `${WIKIPEDIA}?${new URLSearchParams({
+    action: 'query',
+    list: 'geosearch',
+    gscoord: `${regiao.lat}|${regiao.lng}`,
+    gsradius: String(Math.max(raio, 1000)),
+    gslimit: '500',
+    format: 'json',
+    origin: '*',
+  })}`
+
+  try {
+    const data = await pedir(url)
+    return data?.query?.geosearch ?? []
+  } catch {
+    // Sem Wikipédia a importação ainda funciona, só fica mais seca.
+    return []
+  }
+}
+
+// Muito ponto traz `wikidata` sem trazer `wikipedia`. Uma chamada só
+// converte os códigos (Q1234) no título do artigo em português — e é o
+// que mais aumenta a quantidade de descrição na lista.
+async function titulosDoWikidata(ids) {
+  const fora = {}
+  for (let i = 0; i < ids.length; i += 50) {
+    const url = `${WIKIDATA}?${new URLSearchParams({
+      action: 'wbgetentities',
+      ids: ids.slice(i, i + 50).join('|'),
+      props: 'sitelinks',
+      sitefilter: 'ptwiki',
+      format: 'json',
+      origin: '*',
+    })}`
+    try {
+      const data = await pedir(url)
+      for (const [id, ent] of Object.entries(data?.entities ?? {})) {
+        const titulo = ent?.sitelinks?.ptwiki?.title
+        if (titulo) fora[id] = titulo
+      }
+    } catch {
+      /* segue sem estes */
+    }
+  }
+  return fora
+}
+
+async function resumos(titulos) {
+  const texto = {}
+  // `exlimit` é 20 por requisição para quem não é bot.
+  for (let i = 0; i < titulos.length; i += 20) {
+    const lote = titulos.slice(i, i + 20)
+    const url = `${WIKIPEDIA}?${new URLSearchParams({
+      action: 'query',
+      prop: 'extracts',
+      exintro: '1',
+      explaintext: '1',
+      exsentences: '2',
+      exlimit: '20',
+      redirects: '1',
+      titles: lote.join('|'),
+      format: 'json',
+      origin: '*',
+    })}`
+    try {
+      const data = await pedir(url)
+      const q = data?.query ?? {}
+
+      // O título que volta não é sempre o que foi pedido: a API arruma
+      // maiúsculas (`normalized`) e segue redirecionamentos.
+      const virou = {}
+      for (const n of q.normalized ?? []) virou[n.from] = n.to
+      for (const r of q.redirects ?? []) virou[r.from] = r.to
+
+      const porTitulo = {}
+      for (const p of Object.values(q.pages ?? {})) {
+        // Alguns resumos começam com sobra de nota de rodapé ("0 Chafariz
+        // dos Contos está…").
+        if (p.extract) {
+          porTitulo[p.title] = p.extract
+            .replace(/\s+/g, ' ')
+            .replace(/^[\d\s.,;:—–-]+/, '')
+            .trim()
+        }
+      }
+
+      for (const pedido of lote) {
+        const passo1 = virou[pedido] ?? pedido
+        const final = virou[passo1] ?? passo1
+        if (porTitulo[final]) texto[pedido] = porTitulo[final]
+      }
+    } catch {
+      /* segue sem o resumo deste lote */
+    }
+  }
+  return texto
+}
+
+// Casar artigo com ponto: o jeito confiável é a própria tag `wikipedia`
+// do OSM. Sem ela, aceitamos proximidade curta E nome compatível — só
+// distância confunde vizinhos num centro histórico.
+function casarComWiki(candidatos, artigos) {
+  return candidatos.map((c) => {
+    // A tag do OSM é a fonte mais confiável e vale ao pé da letra. Não dá
+    // para procurá-la na lista do geosearch normalizando o nome: Ouro
+    // Preto e Mariana têm, cada uma, uma "Igreja de Nossa Senhora do
+    // Carmo", e os títulos só se distinguem pelo parêntese que a
+    // normalização joga fora — foi assim que a igreja daqui ganhou a
+    // descrição da de lá.
+    const idioma = c.tagWiki?.match(/^([a-z-]+):(.+)$/)
+    const daTag = idioma ? (idioma[1] === 'pt' ? idioma[2] : null) : c.tagWiki
+    if (daTag) return { ...c, wiki: daTag }
+
+    const perto = artigos.find(
+      (a) =>
+        distanceKm({ lat: a.lat, lng: a.lon }, c) <= 0.3 &&
+        parecido(a.title, c.name)
+    )
+    return perto ? { ...c, wiki: perto.title } : c
+  })
+}
+
+// ── 4. A busca inteira ──────────────────────────────────────────────
+
+async function overpass(regiao, usarArea) {
+  const data = await pedir(OVERPASS, {
+    method: 'POST',
+    body: new URLSearchParams({ data: consultaOverpass(regiao, usarArea) }),
+  })
+  return data.elements ?? []
+}
+
+export async function buscarPontos(regiao) {
+  // Área quando dá, retângulo quando não. A área é bem melhor: o
+  // retângulo em volta de Ouro Preto engole meia Mariana, e ainda por
+  // cima é pesado o bastante para o Overpass desistir no meio. Área que
+  // não existe devolve vazio em vez de erro, daí o teste pelo tamanho —
+  // e o retângulo de reserva não pode derrubar tudo se também falhar.
+  let elementos = regiao.areaOsm
+    ? await overpass(regiao, true).catch(() => null)
+    : null
+  // Se o retângulo também falhar, aí sim o erro sobe para a tela.
+  if (elementos == null || elementos.length === 0) {
+    elementos = await overpass(regiao, false)
+  }
+
+  const brutos = elementos
+    .map((el) => {
+      const lat = el.lat ?? el.center?.lat
+      const lng = el.lon ?? el.center?.lon
+      const t = el.tags ?? {}
+      if (lat == null || lng == null || !t.name) return null
+      return {
+        ref: `${el.type}/${el.id}`,
+        name: t.name,
+        city: t['addr:city'] || regiao.nome,
+        category: categoriaDeTags(t),
+        lat,
+        lng,
+        tagWiki: t.wikipedia ?? null,
+        tagWikidata: t.wikidata ?? null,
+        temWikidata: Boolean(t.wikidata || t.wikipedia),
+        wiki: null,
+        description: null,
+      }
+    })
+    .filter(Boolean)
+
+  // O mesmo ponto às vezes é nó e área ao mesmo tempo (a praia e o
+  // polígono da praia). Nome igual a menos de 150 m é o mesmo lugar.
+  const unicos = []
+  for (const c of brutos) {
+    const repetido = unicos.some(
+      (u) => distanceKm(u, c) < 0.15 && parecido(u.name, c.name)
+    )
+    if (!repetido) unicos.push(c)
+  }
+
+  const porGeo = casarComWiki(unicos, await geoartigos(regiao))
+
+  const porQ = await titulosDoWikidata([
+    ...new Set(
+      porGeo.filter((c) => !c.wiki && c.tagWikidata).map((c) => c.tagWikidata)
+    ),
+  ])
+  const comWiki = porGeo.map((c) =>
+    c.wiki || !porQ[c.tagWikidata] ? c : { ...c, wiki: porQ[c.tagWikidata] }
+  )
+
+  const textos = await resumos([
+    ...new Set(comWiki.map((c) => c.wiki).filter(Boolean)),
+  ])
+
+  const completos = comWiki.map((c) => ({
+    ...c,
+    description: c.wiki ? (textos[c.wiki] ?? null) : null,
+    // Pré-marcado é quem tem sinal de ser conhecido. Praia e cachoeira
+    // com nome próprio entram porque, no litoral, isso já é o passeio.
+    escolhido:
+      Boolean(c.wiki) ||
+      c.temWikidata ||
+      c.category === 'praia' ||
+      c.category === 'cachoeira',
+  }))
+
+  const peso = (c) =>
+    (c.description ? 4 : 0) +
+    (c.wiki ? 2 : 0) +
+    (c.temWikidata ? 2 : 0) +
+    (c.escolhido ? 1 : 0)
+
+  const ordenados = completos.sort(
+    (a, b) => peso(b) - peso(a) || a.name.localeCompare(b.name, 'pt-BR')
+  )
+
+  return {
+    candidatos: ordenados.slice(0, TETO_CANDIDATOS),
+    achados: ordenados.length,
+  }
+}
+
+// ── 5. O que já está no mapa ────────────────────────────────────────
+
+// Importar Búzios de novo não pode trazer a Geribá que já está lá desde
+// os 46 do código — e ela não tem `source_ref` para comparar, daí o
+// segundo critério: mesmo lugar é nome parecido a menos de 150 m.
+export function marcarExistentes(candidatos, lugares) {
+  const refs = new Set(lugares.map((p) => p.source_ref).filter(Boolean))
+
+  return candidatos.map((c) => {
+    if (refs.has(c.ref)) return { ...c, jaTem: true }
+    const igual = lugares.some(
+      (p) => distanceKm(p, c) <= 0.15 && parecido(p.name, c.name)
+    )
+    return igual ? { ...c, jaTem: true } : c
+  })
+}

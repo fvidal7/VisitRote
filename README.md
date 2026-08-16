@@ -155,8 +155,8 @@ Três decisões que valem saber:
 
 - **Contam nos troféus.** O "de 46" deixou de ser fixo: cadastrar um
   lugar mexe no total, nas barras de categoria e cidade, e no `👑 Rota
-  completa`. A tela de Troféus mostra `46 do mapa + N nossos` para o
-  número nunca ficar misterioso.
+  completa` — da região dele, e só dela. A tela de Troféus mostra
+  `46 do mapa + N nossos` para o número nunca ficar misterioso.
 - **Não dá para apagar lugar que tem visita.** O botão fica desligado
   explicando o porquê — é preciso apagar as visitas antes. Como
   `visits.place_id` não tem FK, o banco não faria cascade, e a alternativa
@@ -170,6 +170,102 @@ todo mundo; a tabela `places` é só o que cada casal acrescenta. A
 coleção mesclada sai de [usePlaces.js](src/hooks/usePlaces.js), e é dela
 que mapa, lista, troféus e perfil leem — importar `PLACES` direto daria
 sempre um recorte incompleto.
+
+### Regiões
+
+Os 46 do código são a **região de casa** (`REGIAO_BASE` em
+[places.js](src/data/places.js)): existe para todo casal, não se apaga, e
+é onde cai todo lugar com `region_id` nulo. As outras — a viagem para
+Ouro Preto, o fim de semana na serra — ficam na tabela `regions`, uma por
+casal.
+
+O que a região muda:
+
+- **O progresso é dela.** `12 de 46 · 26%` passa a ser o placar da região
+  aberta, e cada uma tem a própria `👑 Rota completa` e o próprio
+  `🏙️ Donos da cidade`. Sem isso, uma cidade nova diluiria o placar de
+  todas as outras e a coroa só se afastaria.
+- **Mapa, Explorar e Troféus seguem a região aberta**; Diário e Nós não,
+  porque são história e panorama, não progresso.
+- **Enquanto só existir a região de casa, nada muda de aparência** — o
+  título continua sendo `🗺️ VisitRote` e não aparece seletor nenhum.
+  Com duas ou mais, o título vira o seletor (com "Todas as regiões") e o
+  Explorar ganha um filtro de região antes do de cidade.
+- **Qual região está aberta é preferência do aparelho** (localStorage),
+  não dado do casal: você olhando Ouro Preto no trabalho não pode
+  arrastar o mapa de quem está em casa. Já *quais* regiões existem é
+  compartilhado, com realtime como o resto.
+- Cadastrar um lugar com uma região aberta guarda o lugar nela.
+
+Regiões se administram em **💑 Nós → Nossas regiões**: adicionar, buscar
+mais pontos numa que já existe, baixar o mapa dela e remover.
+
+### Importar uma região
+
+O botão **＋ Adicionar região** (ou o `＋ Nova região…` no seletor) abre a
+busca. Digite a cidade, escolha entre os resultados, e o app procura o
+que existe catalogado por lá.
+
+Nada disso tem back-end: o navegador fala direto com quatro serviços
+públicos e gratuitos, em [descobrir.js](src/lib/descobrir.js).
+
+| Serviço | Papel |
+| --- | --- |
+| **Nominatim** | "Ouro Preto" vira centro, moldura e o contorno do município |
+| **Overpass** | os pontos catalogados dentro do contorno |
+| **Wikidata** | converte o código `Q1234` do ponto no artigo em português |
+| **Wikipédia** | a descrição e o sinal de "isso aqui é conhecido" |
+
+Detalhes que custaram para acertar:
+
+- **Busca pelo contorno, não pelo retângulo.** O retângulo em volta de
+  Ouro Preto engole meia Mariana — e ainda é pesado o bastante para o
+  Overpass desistir no meio. Com o contorno (`area(3600…)`) vêm só os
+  pontos do município. O retângulo fica de reserva para quando o
+  Nominatim não devolve uma relação.
+- **Casar nome não é comparar texto.** "Igreja São Francisco de Assis"
+  (OSM) e "Igreja de São Francisco de Assis (Mariana)" (Wikipédia) são o
+  mesmo lugar e nenhuma string contém a outra; a comparação é por
+  palavras, ignorando as de ligação. E quando o ponto traz a tag
+  `wikipedia`, ela vale ao pé da letra — normalizar o título faria a
+  igreja de Ouro Preto herdar a descrição da de Mariana, que tem o mesmo
+  nome.
+- **Já está no mapa.** Reimportar Búzios não traz a Geribá de novo: o
+  ponto casa por `source_ref` (`node/123456`) ou, para os 46 do código
+  que não têm fonte, por nome parecido a menos de 150 m. Na prática, dos
+  64 achados em Búzios, 7 são reconhecidos como já existentes.
+- **A busca demora.** Uma cidade histórica inteira leva perto de um
+  minuto no Overpass; o litoral, uns 15 segundos.
+
+Você escolhe o que entra. Chega pré-marcado quem tem sinal de ser
+conhecido (artigo na Wikipédia, código no Wikidata, ou praia/cachoeira
+com nome próprio) — em Ouro Preto, 23 dos 119; em Búzios, 26 dos 64. Os
+não escolhidos **ficam guardados** na região (`regions.candidatos`), para
+"o que mais tem por aqui?" funcionar no meio da viagem sem internet.
+
+O que entra vira lugar do casal como qualquer outro: editável pelo
+**✏️ Corrigir**, apagável, e contando nos troféus da região.
+
+### Baixar o mapa para a viagem
+
+Os lugares importados já funcionam offline, mas os quadradinhos do mapa
+não — chegar na serra sem sinal daria pins sobre cinza. O **📥 Baixar
+mapa** busca os tiles da região (zoom 12 a 15, uns 300 para uma cidade) e
+o service worker guarda. Faça ainda no wi-fi.
+
+Em `npm run dev` isso só aquece o cache do navegador: o service worker
+não fica ativo em desenvolvimento.
+
+> A política de uso do OSM desencoraja baixar tile em massa. Uma região
+> por viagem é pouca coisa; se virar rotina, o caminho limpo é um
+> provedor próprio (MapTiler) ou um `.pmtiles` no Storage.
+
+### Remover uma região
+
+Leva junto os lugares dela — menos se algum tiver visita registrada, e aí
+o app barra e explica. É a mesma regra do `PlaceForm`, e aqui ela pesa
+mais: `visits.place_id` não tem FK, então a visita sobreviveria virando
+"Lugar desconhecido" no diário.
 
 ### Lista de desejos ("quero ir")
 
@@ -216,7 +312,8 @@ numa miniatura abre o visualizador, com navegação e apagar.
 
 ## Como funciona
 
-- **Pontos** ficam versionados em código; **visitas** ficam no Supabase.
+- **Pontos** ficam versionados em código; **visitas** e **regiões** ficam
+  no Supabase.
   Cada ida a um lugar é um registro próprio (`visits`), com data e nota —
   dá para registrar várias visitas ao mesmo lugar.
 - O app escreve primeiro na tela e no `localStorage`, e só depois no
@@ -232,7 +329,8 @@ numa miniatura abre o visualizador, com navegação e apagar.
 - Para **adicionar um ponto para todo mundo**, acrescente um objeto no
   array `PLACES` (id único, nome, cidade, categoria, lat/lng, descrição)
   e dê push. Para adicionar só para o seu casal — e do celular, no meio
-  do passeio — use o **+ Novo lugar** no mapa.
+  do passeio — use o **+ Novo lugar** no mapa. Para trazer uma cidade
+  inteira de uma vez, **＋ Adicionar região** em 💑 Nós.
 - Troféus e recordes são **derivados** das visitas em
   [src/lib/stats.js](src/lib/stats.js) — nada de novo é gravado no banco,
   então mexer nas conquistas não precisa de migração.
@@ -250,3 +348,8 @@ numa miniatura abre o visualizador, com navegação e apagar.
 4. ~~Upload de fotos com compressão no cliente (Supabase Storage)~~ ✅
 5. ~~Lista de desejos ("quero ir")~~ ✅
 6. ~~Pontos criados pelo próprio casal~~ ✅
+7. ~~Regiões: progresso e troféus contados por região, em vez de um total
+   único que cresce para sempre~~ ✅
+8. ~~Importar uma região sob demanda — buscar a cidade, ver os pontos
+   catalogados (OpenStreetMap + Wikipédia), escolher quais entram, e
+   baixar o mapa dela para usar sem sinal durante a viagem~~ ✅

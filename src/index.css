@@ -183,6 +183,19 @@ body {
 .title-row h1 {
   font-size: 1.15rem;
   color: #0f766e;
+  min-width: 0;
+}
+
+/* Vira o título quando existe mais de uma região; a setinha nativa já
+   avisa que dá para trocar, e no celular abre o seletor do sistema. */
+.region-select {
+  max-width: 100%;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-overflow: ellipsis;
 }
 
 .progress-label {
@@ -584,6 +597,19 @@ body {
   color: var(--teal);
 }
 
+/* Diz de qual região são os números da tela. */
+.pane-scope {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #64748b;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .hint {
   font-size: 0.75rem;
   color: #64748b;
@@ -643,11 +669,14 @@ body {
 
 .selects {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
 .selects select {
-  flex: 1;
+  /* Com três (região, cidade, ordem) o terceiro desce para a linha de
+     baixo em vez de todos ficarem espremidos. */
+  flex: 1 1 40%;
   min-width: 0;
   border: 1px solid #cbd5e1;
   border-radius: 10px;
@@ -1666,4 +1695,287 @@ body {
   margin-top: 10px;
   cursor: pointer;
   font-family: inherit;
+}
+
+/* ── Regiões ───────────────────────────────────────────────── */
+
+.region-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.region-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.region-line strong {
+  font-size: 0.92rem;
+  color: #0f172a;
+}
+
+.region-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.region-acoes button {
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #fff;
+  color: #334155;
+  padding: 5px 11px;
+  font-size: 0.74rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.region-acoes button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.region-acoes button.danger {
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+/* A folha de região cobre a tela inteira, barra de baixo inclusive:
+   escolher o que entra no mapa é uma tarefa, não um detalhe. */
+.region-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  max-width: 520px;
+  margin-inline: auto;
+  background: #fff;
+  padding: 10px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.region-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.region-head h3 {
+  font-size: 1.05rem;
+  color: var(--teal);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheet-x {
+  flex: 0 0 auto;
+  border: none;
+  background: none;
+  color: #94a3b8;
+  font-size: 1rem;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+
+.region-busca {
+  display: flex;
+  gap: 8px;
+}
+
+.region-busca input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-size: 0.88rem;
+  font-family: inherit;
+}
+
+.region-busca button {
+  flex: 0 0 auto;
+  border: none;
+  border-radius: 10px;
+  padding: 9px 16px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  font-family: inherit;
+  background: #e2e8f0;
+  color: #334155;
+  cursor: pointer;
+}
+
+.region-busca button.primary {
+  background: var(--teal);
+  color: #fff;
+}
+
+.region-achados {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.region-achados button {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  padding: 10px 12px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.region-achados button:disabled {
+  background: #f8fafc;
+  cursor: default;
+}
+
+.region-achados strong {
+  font-size: 0.9rem;
+  color: #0f172a;
+}
+
+.region-achados span {
+  font-size: 0.74rem;
+  color: #64748b;
+}
+
+.region-achados span.warn {
+  color: #b45309;
+}
+
+.region-creditos {
+  margin-top: auto;
+  font-size: 0.7rem;
+  color: #94a3b8;
+  text-align: center;
+}
+
+.region-ok {
+  font-size: 0.95rem;
+  color: #0f172a;
+}
+
+/* ── Candidatos da importação ──────────────────────────────── */
+
+.cand-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  /* Espaço para o rodapé fixo do contador não tapar o último item. */
+  padding-bottom: 62px;
+}
+
+.cand label {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 4px;
+  border-bottom: 1px solid #f1f5f9;
+  cursor: pointer;
+}
+
+.cand.ja label {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.cand input {
+  margin-top: 5px;
+  width: 18px;
+  height: 18px;
+  accent-color: #0d9488;
+  flex: 0 0 auto;
+}
+
+.cand-dot {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+}
+
+.cand-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.cand-info strong {
+  font-size: 0.86rem;
+  color: #0f172a;
+}
+
+.cand-sub {
+  font-size: 0.73rem;
+  color: #64748b;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cand-star {
+  font-style: normal;
+  font-weight: 600;
+  color: #b45309;
+  margin-right: 4px;
+}
+
+.cand-footer {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  max-width: 520px;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid #e2e8f0;
+  font-size: 0.82rem;
+  color: #334155;
+}
+
+.cand-footer button {
+  border: none;
+  border-radius: 10px;
+  padding: 9px 20px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  font-family: inherit;
+  background: var(--teal);
+  color: #fff;
+  cursor: pointer;
+}
+
+.cand-footer button:disabled {
+  background: #cbd5e1;
+  cursor: default;
 }

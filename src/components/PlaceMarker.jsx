@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import { Marker, Popup } from 'react-leaflet'
-import { CATEGORIES } from '../data/places'
+import { categoria } from '../data/places'
 import { directionsUrl } from '../lib/format'
 import VisitForm from './VisitForm'
 import VisitList from './VisitList'
@@ -52,7 +52,7 @@ export default function PlaceMarker({
   onToggleWish,
   onEdit,
 }) {
-  const cat = CATEGORIES[place.category]
+  const cat = categoria(place.category)
   const [adding, setAdding] = useState(false)
   const boxRef = useRef(null)
   const markerRef = useRef(null)

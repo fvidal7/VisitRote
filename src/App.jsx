@@ -1,9 +1,11 @@
 import { useCallback, useState } from 'react'
 import { supabaseConfigured, configError } from './lib/supabase'
+import { regiaoDe } from './data/places'
 import { useAuth } from './hooks/useAuth'
 import { useMembers } from './hooks/useMembers'
 import { usePhotos } from './hooks/usePhotos'
 import { usePlaces } from './hooks/usePlaces'
+import { useRegions, TODAS } from './hooks/useRegions'
 import { useVisits } from './hooks/useVisits'
 import { useWishes } from './hooks/useWishes'
 import Auth from './components/Auth'
@@ -12,6 +14,7 @@ import DiaryScreen from './components/DiaryScreen'
 import ListScreen from './components/ListScreen'
 import MapScreen from './components/MapScreen'
 import ProfileScreen from './components/ProfileScreen'
+import RegionSheet from './components/RegionSheet'
 import StatsScreen from './components/StatsScreen'
 
 function ConfigScreen() {
@@ -62,16 +65,34 @@ export default function App() {
   const { couple, coupleId, members, nameOf } = useMembers(session)
   const photos = usePhotos(session, coupleId)
   const wishes = useWishes(session)
-  const places = usePlaces(session)
+  const regioes = useRegions(session)
+  const places = usePlaces(session, regioes)
 
   const [tab, setTab] = useState('mapa')
   // `key` muda a cada pedido para o mapa reagir mesmo ao mesmo lugar.
   const [focus, setFocus] = useState(null)
 
-  const showOnMap = useCallback((place) => {
-    setFocus({ place, key: Date.now() })
-    setTab('mapa')
-  }, [])
+  // A folha de região mora aqui, e não em quem abre: ela é chamada do
+  // perfil e dos dois seletores de região, e é uma sobreposição de tela
+  // cheia — uma cópia por tela seria uma cópia de estado por tela.
+  const [regionSheet, setRegionSheet] = useState(null)
+  const abrirRegiao = useCallback(
+    (regiao = null) => setRegionSheet({ regiao }),
+    []
+  )
+
+  // O lugar pedido pelo diário pode ser de outra região: sem trocar, o
+  // mapa voaria até um pin que o filtro de região está escondendo.
+  const { ativa, setAtiva } = regioes
+  const showOnMap = useCallback(
+    (place) => {
+      const regiao = regiaoDe(place)
+      if (ativa !== TODAS && ativa !== regiao) setAtiva(regiao)
+      setFocus({ place, key: Date.now() })
+      setTab('mapa')
+    },
+    [ativa, setAtiva]
+  )
 
   // A linha de visit_photos some por cascade, mas o arquivo no Storage
   // ficaria para trás ocupando o 1 GB do plano free.
@@ -118,6 +139,8 @@ export default function App() {
           <MapScreen
             active={tab === 'mapa'}
             places={places}
+            regioes={regioes}
+            onNovaRegiao={abrirRegiao}
             byPlace={byPlace}
             nameOf={nameOf}
             photos={photos}
@@ -135,6 +158,8 @@ export default function App() {
           <div className="screen">
             <ListScreen
               places={places}
+              regioes={regioes}
+              onNovaRegiao={abrirRegiao}
               byPlace={byPlace}
               nameOf={nameOf}
               photos={photos}
@@ -163,7 +188,12 @@ export default function App() {
 
         {tab === 'trofeus' && (
           <div className="screen">
-            <StatsScreen visits={visits} byPlace={byPlace} places={places} />
+            <StatsScreen
+              visits={visits}
+              byPlace={byPlace}
+              places={places}
+              regioes={regioes}
+            />
           </div>
         )}
 
@@ -175,6 +205,8 @@ export default function App() {
               members={members}
               visits={visits}
               places={places}
+              regioes={regioes}
+              onAbrirRegiao={abrirRegiao}
               byPlace={byPlace}
               photoCount={photos.total}
               wishCount={wishes.total}
@@ -187,6 +219,15 @@ export default function App() {
           </div>
         )}
       </div>
+
+      {regionSheet && (
+        <RegionSheet
+          regiao={regionSheet.regiao}
+          regioes={regioes}
+          places={places}
+          onClose={() => setRegionSheet(null)}
+        />
+      )}
 
       <BottomNav tab={tab} onChange={setTab} />
     </div>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import {
   MapContainer,
@@ -8,7 +8,8 @@ import {
   useMap,
   useMapEvents,
 } from 'react-leaflet'
-import { CATEGORIES, MAP_CENTER, MAP_ZOOM } from '../data/places'
+import { CATEGORIES, REGIAO_BASE } from '../data/places'
+import { TODAS } from '../hooks/useRegions'
 import { useGeolocation } from '../hooks/useGeolocation'
 import PlaceForm from './PlaceForm'
 import PlaceMarker from './PlaceMarker'
@@ -39,12 +40,28 @@ const novoIcon = L.divIcon({
  * então precisa ser avisado quando volta a aparecer e quando alguém
  * escolheu um lugar em outra tela.
  */
-function MapEffects({ active, focus, me }) {
+function MapEffects({ active, focus, me, regiao }) {
   const map = useMap()
+  const primeiraRegiao = useRef(true)
 
   useEffect(() => {
     if (active) map.invalidateSize()
   }, [active, map])
+
+  // Trocar de região leva o mapa até ela. A primeira renderização não
+  // conta: o MapContainer já nasceu centrado no lugar certo. Em "todas
+  // as regiões" (`regiao` nulo) o mapa fica onde está.
+  //
+  // Vem antes do foco de propósito: pedir "no mapa" no diário para um
+  // lugar de outra região dispara os dois na mesma renderização, e quem
+  // roda por último ganha. O certo é parar no lugar, não na região.
+  useEffect(() => {
+    if (primeiraRegiao.current) {
+      primeiraRegiao.current = false
+      return
+    }
+    if (regiao) map.flyTo([regiao.lat, regiao.lng], regiao.zoom)
+  }, [regiao, map])
 
   useEffect(() => {
     if (!focus) return
@@ -70,6 +87,8 @@ function CliqueNoMapa({ ativo, onPick }) {
 export default function MapScreen({
   active,
   places,
+  regioes,
+  onNovaRegiao,
   byPlace,
   nameOf,
   photos,
@@ -94,13 +113,15 @@ export default function MapScreen({
   const visiveis = useMemo(
     () =>
       filter === 'todos'
-        ? places.all
-        : places.all.filter((p) => p.category === filter),
-    [filter, places.all]
+        ? places.daRegiao
+        : places.daRegiao.filter((p) => p.category === filter),
+    [filter, places.daRegiao]
   )
 
-  const visitedCount = places.all.filter((p) => byPlace[p.id]?.length).length
-  const total = places.all.length
+  const visitedCount = places.daRegiao.filter(
+    (p) => byPlace[p.id]?.length
+  ).length
+  const total = places.daRegiao.length
   const pct = total ? Math.round((visitedCount / total) * 100) : 0
   const status = SYNC_LABEL[sync] ?? SYNC_LABEL.carregando
 
@@ -129,8 +150,11 @@ export default function MapScreen({
   return (
     <>
       <MapContainer
-        center={MAP_CENTER}
-        zoom={MAP_ZOOM}
+        center={[
+          (regioes.regiao ?? REGIAO_BASE).lat,
+          (regioes.regiao ?? REGIAO_BASE).lng,
+        ]}
+        zoom={(regioes.regiao ?? REGIAO_BASE).zoom}
         zoomControl={false}
         className="map"
       >
@@ -139,7 +163,12 @@ export default function MapScreen({
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
         <ZoomControl position="bottomright" />
-        <MapEffects active={active} focus={focus} me={position} />
+        <MapEffects
+          active={active}
+          focus={focus}
+          me={position}
+          regiao={regioes.regiao}
+        />
         <CliqueNoMapa
           ativo={escolhendo}
           onPick={(coord) => {
@@ -189,7 +218,32 @@ export default function MapScreen({
 
       <header className="header">
         <div className="title-row">
-          <h1>🗺️ VisitRote</h1>
+          {/* Com uma região só, o título continua sendo o nome do app —
+              seletor de uma opção só é ruído. */}
+          <h1>
+            🗺️{' '}
+            {regioes.varias ? (
+              <select
+                className="region-select"
+                value={regioes.ativa}
+                onChange={(e) =>
+                  e.target.value === 'nova'
+                    ? onNovaRegiao()
+                    : regioes.setAtiva(e.target.value)
+                }
+              >
+                <option value={TODAS}>Todas as regiões</option>
+                {regioes.todas.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.nome}
+                  </option>
+                ))}
+                <option value="nova">＋ Nova região…</option>
+              </select>
+            ) : (
+              'VisitRote'
+            )}
+          </h1>
           <span className="progress-label">
             {visitedCount} de {total} · {pct}%
           </span>

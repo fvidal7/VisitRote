@@ -31,7 +31,10 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: {
               cacheName: 'osm-tiles',
-              expiration: { maxEntries: 500, maxAgeSeconds: 60 * 60 * 24 * 30 }
+              // Teto alto de propósito: com 500 o "baixar o mapa da
+              // região" despejaria os tiles de casa para caber os da
+              // viagem (a expiração é LRU). ~2000 dá para as duas.
+              expiration: { maxEntries: 2000, maxAgeSeconds: 60 * 60 * 24 * 30 }
             }
           }
         ]

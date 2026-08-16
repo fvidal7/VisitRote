@@ -32,8 +32,9 @@ function badge(id, emoji, label, hint, value, goal, detail) {
   return { id, emoji, label, hint, value, goal, done: value >= goal, detail }
 }
 
-// `places` é a coleção mesclada (os 46 do código + os do casal), por
-// isso o total é argumento e não mais PLACES.length.
+// `places` e `visits` chegam já recortados pela região aberta — por isso
+// o total é argumento e não PLACES.length. Cada região tem o próprio
+// progresso, a própria 👑 Rota completa e o próprio 🏙️ Donos da cidade.
 export function buildStats(visits, byPlace, places) {
   const total = places.length
   const visitedCount = places.filter((p) => byPlace[p.id]?.length).length
