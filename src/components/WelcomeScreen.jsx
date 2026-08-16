@@ -23,14 +23,15 @@ export default function WelcomeScreen({ nome, onEscolherRegiao, onSignOut }) {
 
         <p className="welcome-texto">
           {dizer(
-            'Aqui você marca os lugares que já visitou e vai vendo o mapa se preencher.',
-            'Aqui vocês marcam os lugares que já visitaram e vão vendo o mapa se preencher.'
+            'Aqui você descobre novos lugares, marca os que visitou e vê o mapa se preencher.',
+            'Aqui vocês descobrem novos lugares, marcam os que visitaram e veem o mapa se preencher.'
           )}
         </p>
         <p className="welcome-texto">
-          Para começar, escolha a região onde você mora. O app procura no
-          OpenStreetMap o que existe de praia, cachoeira, trilha e centro
-          histórico por lá, e você decide o que entra no mapa.
+          {dizer(
+            'Para começar, escolha a região onde você mora. O app procura o que existe de legal por aí, e você decide o que entra no seu mapa.',
+            'Para começar, escolham a região onde moram. O app procura o que existe de legal por aí, e vocês decidem o que entra no mapa.'
+          )}
         </p>
 
         <button className="primary" onClick={onEscolherRegiao}>
