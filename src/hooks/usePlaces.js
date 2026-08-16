@@ -19,12 +19,12 @@ const nomesDeCidade = (lugares) =>
 /**
  * A coleção de lugares que o app inteiro enxerga: os 46 versionados em
  * código mais os que o casal cadastrou. Quem consome (mapa, lista,
- * troféus, perfil) lê daqui em vez de importar PLACES direto — senão o
+ * conquistas, perfil) lê daqui em vez de importar PLACES direto — senão o
  * "de 46" nunca deixaria de ser fixo.
  *
  * `all` é sempre tudo (o diário precisa achar o lugar de qualquer visita,
  * de qualquer região); `daRegiao` é o recorte da região aberta, e é ele
- * que alimenta mapa, lista e troféus.
+ * que alimenta mapa, lista e conquistas.
  */
 export function usePlaces(session, regioes) {
   const userId = session?.user?.id
@@ -204,7 +204,7 @@ export function usePlaces(session, regioes) {
 
   // Os 46 do código entram só para quem carrega o pacote embutido. Sem
   // essa condição, todo espaço novo nasceria com as praias de Rio das
-  // Ostras no mapa e no "de 46" dos troféus.
+  // Ostras no mapa e no "de 46" das conquistas.
   const all = useMemo(
     () => (pacote ? [...PLACES, ...custom] : custom),
     [custom, pacote]

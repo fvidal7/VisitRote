@@ -4,7 +4,7 @@ export const TABS = [
   { id: 'mapa', emoji: '🗺️', label: 'Mapa' },
   { id: 'lista', emoji: '🔎', label: 'Explorar' },
   { id: 'diario', emoji: '📖', label: 'Diário' },
-  { id: 'trofeus', emoji: '🏆', label: 'Troféus' },
+  { id: 'trofeus', emoji: '🏆', label: 'Conquistas' },
   { id: 'nos', emoji: '💑', label: 'Nós' },
 ]
 

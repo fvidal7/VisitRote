@@ -1,4 +1,4 @@
-// Tudo que a tela de troféus mostra sai daqui: nenhum número novo é
+// Tudo que a tela de conquistas mostra sai daqui: nenhum número novo é
 // guardado no banco, é tudo derivado das visitas + src/data/places.js.
 
 import { CATEGORIES, baseCity } from '../data/places'

@@ -132,7 +132,7 @@ A barra de baixo tem cinco abas:
 - **📖 Diário** — linha do tempo de todas as visitas, agrupada por mês,
   com a nota, as fotos, quem marcou, e botões de editar, apagar e ver
   no mapa.
-- **🏆 Troféus** — progresso por categoria e por cidade, 16 conquistas
+- **🏆 Conquistas** — progresso por categoria e por cidade, 16 medalhas
   (todas as cachoeiras, uma cidade inteira, 3 lugares no mesmo dia…) e
   recordes: primeiro passeio, lugar preferido, mês mais corrido.
 - **💑 Nós** (ou **👤 Perfil**, ver abaixo) — nome do espaço e seus
@@ -157,9 +157,9 @@ todos é o mesmo que não marcar nenhum: ali ele some.
 
 Três decisões que valem saber:
 
-- **Contam nos troféus.** O "de 46" deixou de ser fixo: cadastrar um
+- **Contam nas conquistas.** O "de 46" deixou de ser fixo: cadastrar um
   lugar mexe no total, nas barras de categoria e cidade, e no `👑 Rota
-  completa` — da região dele, e só dela. A tela de Troféus mostra
+  completa` — da região dele, e só dela. A tela de Conquistas mostra
   `46 do mapa + N nossos` para o número nunca ficar misterioso.
 - **Não dá para apagar lugar que tem visita.** O botão fica desligado
   explicando o porquê — é preciso apagar as visitas antes. Como
@@ -171,7 +171,7 @@ Três decisões que valem saber:
 
 Os 46 originais seguem em [places.js](src/data/places.js); a tabela
 `places` é só o que cada espaço acrescenta. A coleção mesclada sai de
-[usePlaces.js](src/hooks/usePlaces.js), e é dela que mapa, lista, troféus
+[usePlaces.js](src/hooks/usePlaces.js), e é dela que mapa, lista, conquistas
 e perfil leem — importar `PLACES` direto daria sempre um recorte
 incompleto.
 
@@ -208,7 +208,7 @@ o casal, porque ali ainda não se sabe quem está entrando. O manifesto
 também deixou de citar Rio das Ostras: ele é o texto do convite de
 instalação, igual para todo mundo.
 
-Os troféus no plural (**Exploradores**, **Contadores de história**,
+As conquistas no plural (**Exploradores**, **Contadores de história**,
 **Donos da cidade**) ficaram como estão, de propósito: adaptá-los
 significaria duplicar a tabela de conquistas inteira por causa de três
 nomes, e nome de conquista lê como título, não como frase sobre você.
@@ -219,7 +219,7 @@ Os 46 **não valem para todo mundo**. Quem os carrega é o espaço com
 `couples.base_region = 'rio-das-ostras'`; espaço novo entra com `NULL`,
 começa literalmente vazio e escolhe a própria região no primeiro acesso.
 Sem isso, quem mora em Belo Horizonte abriria o app com `0 de 46` praias
-do litoral fluminense que não consegue remover, e os troféus contariam
+do litoral fluminense que não consegue remover, e as conquistas contariam
 lugares onde nunca vai pisar.
 
 Duas ausências significam "comportamento de antes", de propósito: coluna
@@ -253,7 +253,7 @@ O que a região muda:
   aberta, e cada uma tem a própria `👑 Rota completa` e o próprio
   `🏙️ Donos da cidade`. Sem isso, uma cidade nova diluiria o placar de
   todas as outras e a coroa só se afastaria.
-- **Mapa, Explorar e Troféus seguem a região aberta**; Diário e Nós não,
+- **Mapa, Explorar e Conquistas seguem a região aberta**; Diário e Nós não,
   porque são história e panorama, não progresso.
 - **Enquanto só existir a região de casa, nada muda de aparência** — o
   título continua sendo `🗺️ VisitRote` e não aparece seletor nenhum.
@@ -338,7 +338,7 @@ um quinto. Os não escolhidos **ficam guardados** na região
 da viagem sem internet.
 
 O que entra vira lugar do casal como qualquer outro: editável pelo
-**✏️ Corrigir**, apagável, e contando nos troféus da região.
+**✏️ Corrigir**, apagável, e contando nas conquistas da região.
 
 ### Baixar o mapa para a viagem
 
@@ -426,7 +426,7 @@ numa miniatura abre o visualizador, com navegação e apagar.
   para todo espaço. Para adicionar só para o seu — e do celular, no meio
   do passeio — use o **+ Novo lugar** no mapa. Para trazer uma cidade
   inteira de uma vez, **＋ Adicionar região** em 💑 Nós.
-- Troféus e recordes são **derivados** das visitas em
+- Conquistas e recordes são **derivados** das visitas em
   [src/lib/stats.js](src/lib/stats.js) — nada de novo é gravado no banco,
   então mexer nas conquistas não precisa de migração.
 - Um erro de render cai no `ErrorBoundary` e vira uma tela com explicação

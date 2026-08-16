@@ -5,7 +5,7 @@ import { useVoz } from '../lib/voz'
  * mapa para mostrar porque ainda não há região nenhuma.
  *
  * A tela pede uma coisa só. A tentação é aproveitar o primeiro acesso
- * para explicar o app inteiro — diário, troféus, lista de desejos —, mas
+ * para explicar o app inteiro — diário, conquistas, lista de desejos —, mas
  * nada disso significa nada antes de existir um lugar no mapa, e quem
  * chega aqui quer ver o próprio mapa, não ler sobre ele. O resto se
  * descobre usando.

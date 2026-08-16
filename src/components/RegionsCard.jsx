@@ -72,7 +72,7 @@ export default function RegionsCard({ regioes, places, byPlace, onAbrir }) {
     <section className="card">
       <h3>{dizer('Minhas regiões', 'Nossas regiões')}</h3>
       <p className="muted small">
-        O progresso e os troféus são contados por região.
+        O progresso e as conquistas são contados por região.
       </p>
 
       {erro && <p className="hint warn">{erro}</p>}

@@ -47,7 +47,7 @@ function Bar({ label, done, total, pct, color }) {
 
 export default function StatsScreen({ visits, byPlace, places, regioes }) {
   const dizer = useVoz()
-  // Os troféus seguem a região aberta no mapa. Sem isso, uma região nova
+  // As conquistas seguem a região aberta no mapa. Sem isso, uma região nova
   // diluiria o progresso de todas as outras e a 👑 Rota completa viraria
   // um alvo que só se afasta.
   const s = useMemo(() => {
@@ -63,7 +63,7 @@ export default function StatsScreen({ visits, byPlace, places, regioes }) {
   return (
     <div className="pane">
       <div className="pane-head">
-        <h2>🏆 Troféus</h2>
+        <h2>🏆 Conquistas</h2>
         {regioes.varias && (
           <span className="pane-scope">{regioes.regiao?.nome ?? 'Todas as regiões'}</span>
         )}
