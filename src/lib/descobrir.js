@@ -16,9 +16,38 @@
 import { distanceKm } from './format'
 
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search'
-const OVERPASS = 'https://overpass-api.de/api/interpreter'
 const WIKIPEDIA = 'https://pt.wikipedia.org/w/api.php'
 const WIKIDATA = 'https://www.wikidata.org/w/api.php'
+
+// O Overpass é o único dos quatro que cai — os outros são CDN, este é um
+// punhado de servidores doados. Quando o principal recusa (sobrecarga, ou
+// a faixa de IP do celular na banda larga móvel), a recusa vem do portão
+// de entrada, sem cabeçalho de CORS: o navegador não deixa ler nem o
+// código do erro, e o `fetch` estoura como se fosse falta de internet.
+// Daí a lista: um espelho fora do ar não pode matar a funcionalidade.
+const ESPELHOS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+]
+
+// Prazos nossos, porque o navegador não tem um: sem isso o celular fica
+// pendurado até o sistema operacional cortar a conexão, o que na rua
+// acontece calado e sem aviso — e era o que a tela chamava de "sem
+// conexão".
+//
+// O prazo do contorno é folgado de propósito. A tentação é apertá-lo,
+// porque ele é a parte lenta, mas medindo dá 31s em Ouro Preto e 32s no
+// Rio: cortar em 30s trocaria justamente Ouro Preto pelo retângulo que
+// invade Mariana — o defeito que o contorno existe para evitar. 50s
+// aceita os dois e ainda corta o que travou de verdade.
+//
+// Por tamanho não dava para separar: Ouro Preto (2885 km²) é maior que o
+// Rio (2669). O que pesa é quanta coisa está catalogada dentro, não o
+// tamanho — daí o critério ser o relógio.
+const PRAZO_CONTORNO = 50000
+const PRAZO_RETANGULO = 60000
+const PRAZO_PADRAO = 20000
 
 // Acima disso o Overpass demora demais e a lista perde a graça — é um
 // estado inteiro, não uma viagem. A UI usa isso para explicar em vez de
@@ -56,14 +85,34 @@ function parecido(a, b) {
   return comuns / Math.min(pa.size, pb.size) >= 0.7
 }
 
-async function pedir(url, opcoes) {
+// "Sem conexão" era o que a tela dizia para qualquer `fetch` que
+// estourasse, e quase nunca era verdade: serviço fora do ar, consulta
+// pesada demais e limite de uso caem todos aqui e pedem reações
+// diferentes ("espera um minuto" não adianta se o wi-fi caiu, e "veja sua
+// internet" faz procurar defeito onde não tem).
+async function pedir(url, { prazo = PRAZO_PADRAO, ...opcoes } = {}) {
   let res
   try {
-    res = await fetch(url, opcoes)
-  } catch {
-    throw new Error('Sem conexão para buscar agora.')
+    res = await fetch(url, { ...opcoes, signal: AbortSignal.timeout(prazo) })
+  } catch (e) {
+    if (e.name === 'TimeoutError') {
+      throw new Error('A busca demorou demais e foi interrompida.')
+    }
+    // `navigator.onLine` só é confiável no negativo: falso é falta de rede
+    // mesmo, verdadeiro não promete que o outro lado respondeu.
+    throw new Error(
+      navigator.onLine === false
+        ? 'Sem conexão para buscar agora.'
+        : 'O serviço de busca não atendeu. Tente de novo em um minuto.'
+    )
   }
-  if (!res.ok) throw new Error('O serviço de busca não respondeu. Tente de novo em um minuto.')
+  if (!res.ok) {
+    throw new Error(
+      res.status === 429
+        ? 'O serviço de busca está cheio agora. Tente de novo em um minuto.'
+        : `O serviço de busca respondeu ${res.status}. Tente de novo em um minuto.`
+    )
+  }
   return res.json()
 }
 
@@ -185,15 +234,22 @@ function consultaOverpass(regiao, usarArea) {
 
   // Exigir `name` é o filtro mais barato contra ruído: ponto sem nome
   // não vira sugestão de passeio para ninguém.
-  const partes = FILTROS.flatMap((f) => [
-    `node${f}["name"]${dentro};`,
-    `way${f}["name"]${dentro};`,
-  ]).join('')
+  //
+  // `nwr` (nó, linha e relação de uma vez) no lugar de um `node` mais um
+  // `way`: metade das buscas dentro do contorno, que é a parte cara —
+  // Ouro Preto caiu de 48s para 31s, o Rio de 60s para 32s. De brinde
+  // entram as relações, que são os parques e conjuntos históricos
+  // desenhados como multipolígono e que antes ficavam de fora (6 a mais
+  // só em Ouro Preto).
+  const partes = FILTROS.map((f) => `nwr${f}["name"]${dentro};`).join('')
 
   const area = usarArea ? `area(${regiao.areaOsm})->.regiao;` : ''
-  // 90s porque um município histórico inteiro leva mesmo perto de um
-  // minuto; abaixo disso o Overpass corta a busca no melhor momento.
-  return `[out:json][timeout:90];${area}(${partes});out body center 600;`
+  // O teto do servidor acompanha o nosso prazo mais longo. Deixá-lo maior
+  // (era 90s) não dava resposta nenhuma a mais — só fazia a consulta que
+  // já desistimos de esperar seguir ocupando um dos 2 lugares que o
+  // Overpass dá por IP, e era a tentativa seguinte que pagava, levando
+  // "cheio agora" de um servidor ocupado por nós mesmos.
+  return `[out:json][timeout:60];${area}(${partes});out body center 600;`
 }
 
 // ── 3. A Wikipédia, que dá descrição e relevância ───────────────────
@@ -334,29 +390,52 @@ function casarComWiki(candidatos, artigos) {
 
 // ── 4. A busca inteira ──────────────────────────────────────────────
 
-async function overpass(regiao, usarArea) {
-  const data = await pedir(OVERPASS, {
+async function overpass(regiao, usarArea, espelho, prazo) {
+  const data = await pedir(espelho, {
     method: 'POST',
     body: new URLSearchParams({ data: consultaOverpass(regiao, usarArea) }),
+    prazo,
   })
   return data.elements ?? []
 }
 
-export async function buscarPontos(regiao) {
-  // Área quando dá, retângulo quando não. A área é bem melhor: o
-  // retângulo em volta de Ouro Preto engole meia Mariana, e ainda por
-  // cima é pesado o bastante para o Overpass desistir no meio. Área que
-  // não existe devolve vazio em vez de erro, daí o teste pelo tamanho —
-  // e o retângulo de reserva não pode derrubar tudo se também falhar.
-  let elementos = regiao.areaOsm
-    ? await overpass(regiao, true).catch(() => null)
-    : null
-  // Se o retângulo também falhar, aí sim o erro sobe para a tela.
-  if (elementos == null || elementos.length === 0) {
-    elementos = await overpass(regiao, false)
-  }
+// Área quando dá, retângulo quando não. A área é bem melhor: o retângulo
+// em volta de Ouro Preto engole meia Mariana. Mas ela também é a parte
+// cara, e é onde a coisa toda costuma morrer — então cada tentativa vai
+// num espelho diferente de propósito. Duas razões: se um servidor está
+// recusando, insistir nele não muda nada; e uma consulta abandonada
+// continua ocupando um dos 2 lugares que o Overpass dá por IP, então
+// repetir no mesmo servidor renderia só "cheio agora".
+async function pontosDoOverpass(regiao) {
+  const tentativas = [
+    ...(regiao.areaOsm ? [{ usarArea: true, prazo: PRAZO_CONTORNO }] : []),
+    { usarArea: false, prazo: PRAZO_RETANGULO },
+    { usarArea: false, prazo: PRAZO_RETANGULO },
+  ]
 
-  const brutos = elementos
+  let ultimoErro = null
+  for (const [i, { usarArea, prazo }] of tentativas.entries()) {
+    try {
+      const elementos = await overpass(
+        regiao,
+        usarArea,
+        ESPELHOS[i % ESPELHOS.length],
+        prazo
+      )
+      // Área que não existe devolve vazio em vez de erro, daí só o
+      // contorno vazio seguir adiante. Retângulo vazio é resposta de
+      // verdade: não tem nada catalogado ali.
+      if (elementos.length > 0 || !usarArea) return elementos
+    } catch (e) {
+      ultimoErro = e
+    }
+  }
+  if (ultimoErro) throw ultimoErro
+  return []
+}
+
+export async function buscarPontos(regiao) {
+  const brutos = (await pontosDoOverpass(regiao))
     .map((el) => {
       const lat = el.lat ?? el.center?.lat
       const lng = el.lon ?? el.center?.lon

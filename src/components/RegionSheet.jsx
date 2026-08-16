@@ -294,7 +294,19 @@ export default function RegionSheet({
           levar até um minuto.
         </p>
       )}
-      {erro && <p className="hint warn">{erro}</p>}
+      {/* Quem falha aqui é serviço de fora, e quase sempre por um minuto
+          só. Sem este botão, tentar de novo significava fechar a tela e
+          refazer a busca da região inteira. */}
+      {erro && (
+        <div className="region-erro">
+          <p className="hint warn">{erro}</p>
+          {ocupado === null && alvo && (
+            <button onClick={() => carregarPontos(alvo)}>
+              Tentar de novo
+            </button>
+          )}
+        </div>
+      )}
 
       {ocupado !== 'pontos' && candidatos.length === 0 && !erro && (
         <p className="empty">

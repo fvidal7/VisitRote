@@ -233,15 +233,29 @@ Detalhes que custaram para acertar:
 - **Já está no mapa.** Reimportar Búzios não traz a Geribá de novo: o
   ponto casa por `source_ref` (`node/123456`) ou, para os 46 do código
   que não têm fonte, por nome parecido a menos de 150 m. Na prática, dos
-  64 achados em Búzios, 7 são reconhecidos como já existentes.
-- **A busca demora.** Uma cidade histórica inteira leva perto de um
-  minuto no Overpass; o litoral, uns 15 segundos.
+  65 achados em Búzios, 7 são reconhecidos como já existentes.
+- **A busca demora.** O contorno de uma cidade histórica leva uns 30
+  segundos no Overpass; o litoral, menos de 5.
+- **O Overpass cai, e cair não pode ser fatal.** Os outros três são CDN;
+  este é um punhado de servidores doados, que recusa por sobrecarga e por
+  faixa de IP — e a recusa vem sem cabeçalho de CORS, então o navegador
+  não deixa nem ler o código do erro: o `fetch` estoura igualzinho a
+  falta de internet. Por isso são três espelhos, cada tentativa no
+  seguinte (insistir no mesmo não adianta, e a consulta abandonada ainda
+  ocupa um dos 2 lugares que o Overpass dá por IP), com prazo nosso —
+  senão o celular fica pendurado até o sistema cortar, calado.
+- **`nwr`, não `node` + `way`.** Uma busca por filtro em vez de duas
+  dentro do contorno, que é a parte cara: Ouro Preto caiu de 48s para
+  31s, o Rio de 60s para 32s. De brinde entram as relações — parques e
+  conjuntos históricos desenhados como multipolígono, que ficavam de fora
+  (a Praia Rasa em Búzios, 6 pontos em Ouro Preto).
 
 Você escolhe o que entra. Chega pré-marcado quem tem sinal de ser
 conhecido (artigo na Wikipédia, código no Wikidata, ou praia/cachoeira
-com nome próprio) — em Ouro Preto, 23 dos 119; em Búzios, 26 dos 64. Os
-não escolhidos **ficam guardados** na região (`regions.candidatos`), para
-"o que mais tem por aqui?" funcionar no meio da viagem sem internet.
+com nome próprio) — em Búzios, 27 dos 65; numa cidade histórica, perto de
+um quinto. Os não escolhidos **ficam guardados** na região
+(`regions.candidatos`), para "o que mais tem por aqui?" funcionar no meio
+da viagem sem internet.
 
 O que entra vira lugar do casal como qualquer outro: editável pelo
 **✏️ Corrigir**, apagável, e contando nos troféus da região.
