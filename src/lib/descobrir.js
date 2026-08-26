@@ -25,6 +25,12 @@ const WIKIDATA = 'https://www.wikidata.org/w/api.php'
 // de entrada, sem cabeçalho de CORS: o navegador não deixa ler nem o
 // código do erro, e o `fetch` estoura como se fosse falta de internet.
 // Daí a lista: um espelho fora do ar não pode matar a funcionalidade.
+//
+// O primeiro é o principal, e é nele que as duas primeiras tentativas
+// caem. Os outros dois são reserva de verdade — para quando o principal
+// está fora, e não para dividir o trabalho com ele. Medindo em agosto de
+// 2026 os dois estavam mortos (500 sem cabeçalho de CORS, quando
+// respondiam), e quem sustentava a busca era o primeiro sozinho.
 const ESPELHOS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
@@ -47,6 +53,11 @@ const ESPELHOS = [
 // tamanho — daí o critério ser o relógio.
 const PRAZO_CONTORNO = 50000
 const PRAZO_RETANGULO = 60000
+// A reserva só recebe a consulta do retângulo, que o servidor principal
+// responde em 2,5s. Um espelho que não devolveu nada em 25s não vai
+// devolver — e pagar 60s em cada um dos dois transformava uma busca
+// perdida em quase três minutos de rodinha antes do aviso.
+const PRAZO_ESPELHO = 25000
 const PRAZO_PADRAO = 20000
 
 // Acima disso o Overpass demora demais e a lista perde a graça — é um
@@ -267,7 +278,7 @@ function categoriaDeTags(t) {
 // retângulo em volta de Ouro Preto pega meia Mariana junto —, mas nem
 // todo resultado do Nominatim tem relação com área no Overpass, então o
 // retângulo fica de reserva.
-function consultaOverpass(regiao, usarArea) {
+function consultaOverpass(regiao, usarArea, prazo) {
   const dentro = usarArea
     ? '(area.regiao)'
     : `(${regiao.minLat},${regiao.minLng},${regiao.maxLat},${regiao.maxLng})`
@@ -284,12 +295,15 @@ function consultaOverpass(regiao, usarArea) {
   const partes = FILTROS.map((f) => `nwr${f}["name"]${dentro};`).join('')
 
   const area = usarArea ? `area(${regiao.areaOsm})->.regiao;` : ''
-  // O teto do servidor acompanha o nosso prazo mais longo. Deixá-lo maior
-  // (era 90s) não dava resposta nenhuma a mais — só fazia a consulta que
-  // já desistimos de esperar seguir ocupando um dos 2 lugares que o
-  // Overpass dá por IP, e era a tentativa seguinte que pagava, levando
-  // "cheio agora" de um servidor ocupado por nós mesmos.
-  return `[out:json][timeout:60];${area}(${partes});out body center 600;`
+  // O teto do servidor é o nosso prazo, e não um número fixo. Sobrando
+  // teto, a consulta que já desistimos de esperar segue ocupando um dos 2
+  // lugares que o Overpass dá por IP, e é a tentativa seguinte que paga:
+  // com 60 fixo contra os 50 do contorno, o retângulo logo depois levava
+  // 504 de um servidor ocupado por nós mesmos. O servidor conta a partir
+  // do momento em que a consulta sai da fila, então a folga não zera —
+  // mas encolhe do tamanho da espera na fila, e não mais dos 10s inteiros.
+  const teto = Math.round(prazo / 1000)
+  return `[out:json][timeout:${teto}];${area}(${partes});out body center 600;`
 }
 
 // ── 3. A Wikipédia, que dá descrição e relevância ───────────────────
@@ -433,7 +447,9 @@ function casarComWiki(candidatos, artigos) {
 async function overpass(regiao, usarArea, espelho, prazo) {
   const data = await pedir(espelho, {
     method: 'POST',
-    body: new URLSearchParams({ data: consultaOverpass(regiao, usarArea) }),
+    body: new URLSearchParams({
+      data: consultaOverpass(regiao, usarArea, prazo),
+    }),
     prazo,
   })
   return data.elements ?? []
@@ -441,25 +457,44 @@ async function overpass(regiao, usarArea, espelho, prazo) {
 
 // Área quando dá, retângulo quando não. A área é bem melhor: o retângulo
 // em volta de Ouro Preto engole meia Mariana. Mas ela também é a parte
-// cara, e é onde a coisa toda costuma morrer — então cada tentativa vai
-// num espelho diferente de propósito. Duas razões: se um servidor está
-// recusando, insistir nele não muda nada; e uma consulta abandonada
-// continua ocupando um dos 2 lugares que o Overpass dá por IP, então
-// repetir no mesmo servidor renderia só "cheio agora".
+// cara — 31s de contorno contra 2,5s de retângulo no mesmo servidor —, e
+// é onde a coisa toda costuma morrer.
+//
+// Por isso a segunda tentativa fica no mesmo servidor da primeira. O que
+// muda entre as duas é a consulta, não o servidor: um Overpass que não
+// deu conta dos 31s do contorno devolve o retângulo em 2,5s sem
+// reclamar. Antes cada tentativa ia para um espelho diferente, e o efeito
+// era o contrário do pretendido — a consulta barata era justamente a que
+// ia para a reserva, e o único servidor de pé ficava com a parte cara e
+// sozinho. Enquanto o contorno estourasse o prazo, cidade nenhuma
+// importava.
+//
+// O que justificava espalhar era o "cheio agora" de repetir num servidor
+// que ainda estava ocupado com a nossa consulta anterior. Isso agora se
+// resolve no lugar certo: o teto da consulta é o nosso prazo, então a
+// vaga se libera junto com a desistência.
 async function pontosDoOverpass(regiao) {
   const tentativas = [
-    ...(regiao.areaOsm ? [{ usarArea: true, prazo: PRAZO_CONTORNO }] : []),
-    { usarArea: false, prazo: PRAZO_RETANGULO },
-    { usarArea: false, prazo: PRAZO_RETANGULO },
+    ...(regiao.areaOsm
+      ? [{ usarArea: true, espelho: 0, prazo: PRAZO_CONTORNO }]
+      : []),
+    { usarArea: false, espelho: 0, prazo: PRAZO_RETANGULO },
+    { usarArea: false, espelho: 1, prazo: PRAZO_ESPELHO },
+    { usarArea: false, espelho: 2, prazo: PRAZO_ESPELHO },
   ]
 
-  let ultimoErro = null
-  for (const [i, { usarArea, prazo }] of tentativas.entries()) {
+  // O primeiro erro, e não o último. Quem falha por último é sempre a
+  // reserva, e a mensagem dela ("o serviço de busca não atendeu")
+  // apagava a da tentativa que importa: um contorno estourando o prazo
+  // chegava na tela como serviço fora do ar, e mandava procurar defeito
+  // onde não tinha.
+  let primeiroErro = null
+  for (const { usarArea, espelho, prazo } of tentativas) {
     try {
       const elementos = await overpass(
         regiao,
         usarArea,
-        ESPELHOS[i % ESPELHOS.length],
+        ESPELHOS[espelho],
         prazo
       )
       // Área que não existe devolve vazio em vez de erro, daí só o
@@ -467,10 +502,10 @@ async function pontosDoOverpass(regiao) {
       // verdade: não tem nada catalogado ali.
       if (elementos.length > 0 || !usarArea) return elementos
     } catch (e) {
-      ultimoErro = e
+      if (!primeiroErro) primeiroErro = e
     }
   }
-  if (ultimoErro) throw ultimoErro
+  if (primeiroErro) throw primeiroErro
   return []
 }
 
